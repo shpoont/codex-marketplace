@@ -16,8 +16,33 @@ completed, valid scored, invalid, cancelled, and unattempted trials; distinguish
 retries from independent evaluation attempts. Identify the case and attempt
 behind every counted outcome, including errors recorded on individual steps.
 
-Use the installed release's error policy to determine whether an error permits
-a valid score. An agent exhausting its agreed budget can still have a valid
+Use the producing version and native records. Count fresh sessions separately.
+These rules cover normalized `agent_result` token counts in the tested Codex
+recipes. For other agents or raw logs, check how the adapter counts usage.
+
+- **Harbor 0.25.0.** Continued Codex sessions report cumulative counters.
+  The last reliable snapshot is the session total. With loaded history, report
+  new usage only if you can subtract a verified, comparable pre-run baseline.
+  For example, 1,400 total input tokens minus 1,000 at the start means 400
+  new input tokens. Label that calculation separately. If the baseline or
+  counter semantics are uncertain, leave new usage unknown.
+- **Harbor 0.28.0.** Sum the recorded step deltas. Do not subtract the
+  history baseline again.
+
+Flag missing or inconsistent fields and label partial totals. Cost estimates
+do not establish subscription charges.
+
+Count one independent sample per original trial, excluding replacements and
+regrades. Report attempts, retries, steps, judge calls, actual judge sessions
+and regrades separately. A retry can replace a result while its usage remains
+in the job total. Keep a project score out of the denominator when transfer,
+custody, required grading or the cause of an error remains unverified, even
+if Harbor aggregated a number. Retain the native result and explain why.
+
+Apply the error policy of the release that produced the result, including
+recorded overrides. If it cannot be verified, flag the affected score for
+review. Label a recalculation under a later policy separately and retain the
+original denominator. An agent exhausting its agreed budget can still have a valid
 verifier result; a provider or verifier failure is a different outcome. A
 numeric reward alone does not establish validity. Inspect criterion-level
 errors too: a judge or check may encode an error as zero without raising a
@@ -27,7 +52,7 @@ For each reported metric:
 
 - state the success rule, unit of analysis, denominator, missing-value policy,
   and exclusions;
-- check which outcomes the installed aggregation path actually consumes;
+- check which outcomes the release that produced the metric actually aggregated;
 - retain Harbor's original metric and label any separately calculated metric
   with its definition and provenance;
 - report invalid-trial coverage alongside performance. A valid subset can be
@@ -44,8 +69,9 @@ case.
 
 Consult the current [error classification](https://docs.harborframework.com/jobs/error-classification)
 and [metrics](https://docs.harborframework.com/datasets/metrics) documentation.
-Verify error validity and metric inclusion separately against the installed
-package; do not assume they implement the same filter.
+Check error validity and metric inclusion separately. The filters can differ.
+Use the installed package for the selected run and the producing version for
+historical results. Label any recalculation with its version and policy.
 
 ## Reruns, regrading, and reuse
 

@@ -13,7 +13,10 @@ The logo is reproduced to identify Harbor compatibility; this independent
 package is not published or endorsed by Harbor Framework.
 
 This package does not bundle the Harbor Framework executable, Reward Kit,
-Docker, model clients or the Hugging Face SDK. The optional Python helper
+Docker, model clients or the Hugging Face SDK. The project setup helper uses
+Python 3.14 and uv to install pinned dependencies into an isolated environment
+on explicit request. Those dependencies retain their respective licenses.
+The optional parity helper
 requires a separately installed `huggingface-hub==2.3.0`, under its own license.
 No dependencies are installed by plugin installation or ordinary skill loading.
 
@@ -30,5 +33,5 @@ Official documentation is linked as reference material and remains under its
 publishers' terms. The installed-version checks and evaluation safeguards in
 this package remain authoritative when examples differ from the selected setup.
 
-PyYAML is a source-validation dependency only. It is not distributed in this
-package and retains its own license.
+Source validation and the project runtime checks use PyYAML. It is not
+distributed in this package and retains its own license.

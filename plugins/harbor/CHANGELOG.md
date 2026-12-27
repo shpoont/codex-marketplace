@@ -9,6 +9,36 @@ Record changes that affect Harbor users and any required update actions.
 Users should understand evaluation capabilities, prerequisites and safe use
 from the installed package.
 
+## 0.6.1 — 2026-12-13
+
+- Keep the selected Codex model, reasoning effort and version pin together
+  in generated Harbor 0.28.0 job files. Check the effective settings before
+  recommending a run.
+- Include two comparable runs on the new version and a separate check of the
+  restored original setup when planning a suite upgrade through Exec.
+- Set a fresh map output directory before compiling either Exec YAML example
+  on Harbor 0.28.0. The map-reduce example also needs a reducer directory
+  to pass configuration validation.
+- The recipe archive and runtime profiles are unchanged from the 0.6.0
+  preview. Follow the [update guidance](README.md#before-updating-an-existing-project)
+  before replacing a working 0.5.0 installation.
+
+## 0.6.0 — 2026-12-13
+
+- Prepare a project with Harbor 0.28.0 or restore the previous 0.25.0
+  setup. A prepared project can run without the Harbor plugin. Routine
+  checks use its recorded dependencies and leave versions alone.
+- For 0.28.0 use the new job schema, resumed usage deltas and separate
+  counts for samples, retries, judge calls and regrades. Preserve raw
+  rewards and flag incomplete transfers or unreliable grades.
+- Update the official Exec examples and Reward Kit guide to their 0.28.0
+  snapshots. Check the installed APIs. Reward Kit 0.2.4 lacks the new
+  judge error option. Recording remains off by default.
+- **Before updating**, check whether existing launchers depend on the plugin
+  cache or system Harbor. Preserve those inputs and
+  [transition each affected project](skills/harbor-agent-testing/references/project-runtime.md#upgrade-or-roll-back)
+  independently. Keep the cases and grading unchanged.
+
 ## 0.5.0 — 2026-11-12
 
 - Clarify authorized recovery, current user limits, early complete-path testing

@@ -14,6 +14,28 @@ description: Official Harbor Create Task workflow, packaged with local safeguard
 3. Resolve guide-relative references and helpers from `upstream/` in this
    installed skill. Use the policy's prefixed names for cross-skill routing.
 
+## Generated job instructions
+
+In generated files, including README validation notes, use project-relative
+paths and the CLI name and version. Omit local usernames and host paths.
+If model, effort or sign-in is undecided, leave those choices open and omit
+the launch command.
+
+For a Harbor 0.28.0 job file, edit the existing Codex entry in `agents` in
+place. Preserve all other fields. This example includes an existing pin.
+
+```json
+{"name":"codex","model_name":"<approved-model>",
+ "kwargs":{"reasoning_effort":"<approved-effort>","version":"<existing-pin>"}}
+```
+
+With `--config`, adding `--model` alone can leave the model unset. Repeating
+`--agent` can replace the entry and lose the pin. Before recommending a run,
+check a nonsecret copy with the selected `harbor run --config FILE --print-config`
+and compare the effective agent, model, effort and pin against the intended
+settings. If inspection is out of scope, leave that check pending. Parsing
+does not verify sign-in or authorize execution.
+
 This independently maintained entrypoint adds the `official-` slug, Official
 display name and package safeguard loading. The upstream SKILL.md is preserved
 byte-for-byte as `upstream/guide.md`; its original frontmatter is reference data.

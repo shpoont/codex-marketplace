@@ -12,7 +12,7 @@ the origin of the bundled guides, whose exact revision and hashes appear in
 
 | Skill | Use it for |
 | --- | --- |
-| `harbor-agent-testing` | Create, run and review repeatable tests of agent behavior |
+| `harbor-agent-testing` | Set up, run, review, upgrade or roll back a project's agent tests |
 | `official-create-task` | Authoring a Harbor task |
 | `official-rewardkit` | Building a task verifier with Reward Kit |
 | `official-harbor-exec` | Planning Exec map and reduce jobs and artifacts |
@@ -20,8 +20,8 @@ the origin of the bundled guides, whose exact revision and hashes appear in
 | `official-publish` | Publishing tasks or datasets to Harbor Hub |
 | `official-upload-parity-experiments` | Preparing parity-results uploads to Hugging Face |
 
-Every entrypoint loads [package safeguards](references/official-skill-policy.md)
-before its unmodified upstream guide. The installed command/API contract and
+Every entrypoint starts with [package safeguards](references/official-skill-policy.md).
+Each official workflow then loads its unmodified upstream guide. The installed command/API contract and
 our evaluation safeguards remain authoritative over upstream examples.
 
 ## Requirements
@@ -33,11 +33,15 @@ our evaluation safeguards remain authoritative over upstream examples.
   Docker is preferred for local evaluations.
 
 Installation does not install Harbor, Docker, models or other tools. The package
-includes instructions, an optional parity helper and an archive of validated
-Docker/Codex recipes. The [recipe guide](skills/harbor-agent-testing/references/validated-recipes.md)
-states the pinned runtime, supported forms and limits. Extract recipes into
-project staging; installation does not execute them. Design
-and review work need no separate plugin account.
+includes instructions, an optional parity helper and
+[validated Docker/Codex recipes](skills/harbor-agent-testing/references/validated-recipes.md).
+The optional [project setup helper](skills/harbor-agent-testing/references/project-runtime.md)
+uses a POSIX host, Python 3.14 and `uv`. Explicit setup
+may fetch pinned dependencies and the older recipe ZIP. It can prepare Harbor
+0.28.0 or restore the 0.5.0 recipes with Harbor 0.25.0. Keep the profile
+(the selected runtime and matching recipes) with the project.
+The same project command then works with or without the global plugin.
+Design and review work need no separate plugin account.
 Evaluation runs can consume model usage and create containers, files and logs.
 Agree on models, reasoning settings and authentication before starting them.
 Routine tests need no separate budget approval; explicit user limits still apply.
@@ -56,7 +60,18 @@ that all seven skills above are available. If a standalone copy of the
 same skill is installed, select the intended copy explicitly and preserve a
 recovery copy before changing its installation.
 
-## Upgrade to 0.4.0
+## Before updating an existing project
+
+Check whether the launcher reads recipes from the installed plugin or selects
+the system Harbor. An update can break those projects. Preserve the existing
+inputs. While 0.5.0 is still installed,
+[make the launcher independent](skills/harbor-agent-testing/references/project-runtime.md#upgrade-or-roll-back).
+Use the [0.6.1 setup helper](skills/harbor-agent-testing/references/project-runtime.md#set-up-a-project)
+only for an exact profile match. Otherwise use the project's own restore
+procedure. Defer the update if the original setup cannot be recovered.
+Upgrade a project's framework separately. No second plugin is required.
+
+### Skill name since 0.4.0
 
 The main skill is now **Harbor Agent Testing**, with slug `harbor-agent-testing`.
 Replace saved `$harbor-evaluate-agent-behavior` invocations and resource paths
@@ -67,7 +82,24 @@ names and Harbor CLI commands are unchanged.
 
 ## Use
 
-Start with a concrete question:
+For a suite upgrade, start with `$harbor-agent-testing`. Use
+`$official-harbor-exec` for a specific Exec job or map/reduce configuration.
+If an agent opens large dependency files before loading the skill, this
+optional note in the project's `AGENTS.md` puts the guidance in view earlier.
+An independent project launcher needs neither the note nor the plugin.
+
+```text
+For Harbor suite upgrades or rollback, start with $harbor-agent-testing when available. For Exec jobs or map/reduce configuration, use $official-harbor-exec. Compare dependency files by checksum or exact pin without printing them.
+```
+
+For a prepared project, [run existing tests](skills/harbor-agent-testing/references/project-runtime.md#run-existing-tests).
+
+```text
+Use $harbor-agent-testing to run the existing suite with its recorded setup.
+Keep cases and grading unchanged. Report results and anything still unverified.
+```
+
+For a new evaluation, start with a concrete question.
 
 ```text
 Use Harbor to design a focused evaluation for this project's agent behavior.
@@ -153,6 +185,8 @@ and reconcile before retrying. The helper has no internal authorization,
 timeout or reconciliation guard. The package policy supplies those boundaries.
 
 ## Update, remove and recover
+
+First [check older launchers](#before-updating-an-existing-project).
 
 Refresh the marketplace and add the plugin again to obtain its current version:
 

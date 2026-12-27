@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "python": "3.14",
+  "harbor": "0.25.0",
+  "guest_codex": "0.167.0",
+  "rewardkit": "0.2.4",
+  "requirements_sha256": "aee1270b917b5df94faeb5982baeab93d418a1022377a89110ca7d3715c81ed7",
+  "archive_sha256": "1133ee157e72fa01e1fcabe7d634dccd5d884b7af0fbff4ff4ffb5b66b8022be",
+  "manifest_sha256": "6b4a9d82d82bb0c63a20f15cbc89e71779effcb50ff38d01a30c0980b51b8c20",
+  "archive_url": "https://raw.githubusercontent.com/shpoont/codex-marketplace/e1826bad0f6ab09e423537a60f3235b75e9eae37/plugins/harbor/skills/harbor-agent-testing/assets/validated-recipes.zip"
+}

@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "repository": "https://github.com/harbor-framework/harbor",
-  "commit": "3095f96e5cc813783dc50c9c7970bc225fb7627b",
+  "commit": "5e117052dfa4a6262c93fc5d5655473b0ce38969",
   "license": "Apache-2.0",
   "license_file": "harbor-Apache-2.0.txt",
   "logo": {
@@ -39,8 +39,8 @@
         {
           "upstream_path": "skills/rewardkit/SKILL.md",
           "packaged_path": "skills/official-rewardkit/upstream/guide.md",
-          "git_blob_sha": "a4d521089699379c722f1526af816a3b8fb1ea06",
-          "sha256": "2b28cc04682a93c2e1acb8080619c2e629f779cb2fc25af3b535431c192b1155"
+          "git_blob_sha": "576b17cc742ecdb53750e90e66706e80cf6c7cd6",
+          "sha256": "0986975493382eb21ecfb14e9743c02c5e2e0e490718b5d52a5ccb3593f05c71"
         }
       ]
     },
@@ -62,8 +62,8 @@
         {
           "upstream_path": "skills/harbor-exec/references/examples.md",
           "packaged_path": "skills/official-harbor-exec/upstream/references/examples.md",
-          "git_blob_sha": "b79e679bd3319052b45fb8d969a4cb77068cfef5",
-          "sha256": "20b587d9c6f2d6095aa42b0f22b466c5f28563bab010173a5c39767466c30e99"
+          "git_blob_sha": "5eafaf8bcca1cb7f437fab1123ebfa6f2796150c",
+          "sha256": "59dfda818d8b7252db4d375d884d292687ab2977137120168e36df596eb8b252"
         }
       ]
     },
