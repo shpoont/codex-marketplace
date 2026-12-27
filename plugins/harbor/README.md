@@ -99,6 +99,12 @@ Use $harbor-agent-testing to run the existing suite with its recorded setup.
 Keep cases and grading unchanged. Report results and anything still unverified.
 ```
 
+To [repeat or resume a comparison](skills/harbor-agent-testing/references/repeat-comparisons.md),
+use the project's verified command. The optional comparison runner supports
+compatible projects with separate verifiers. It can rebuild a private report
+from saved results without launching new jobs. Keep the report and archive
+private because they can contain full replies and project files.
+
 For a new evaluation, start with a concrete question.
 
 ```text

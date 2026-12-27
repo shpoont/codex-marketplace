@@ -9,6 +9,19 @@ Record changes that affect Harbor users and any required update actions.
 Users should understand evaluation capabilities, prerequisites and safe use
 from the installed package.
 
+## 0.7.0 — 2026-12-27
+
+- Use the existing project command to [repeat a comparison](skills/harbor-agent-testing/references/repeat-comparisons.md)
+  with its recorded cases, grading and runtime. Existing projects need no
+  migration to keep using their commands.
+- For compatible projects, the optional comparison runner freezes inputs,
+  checks progress and resumes interrupted work while preserving valid results.
+  Projects retain their own masking and grading rules.
+- Rebuild private reports from saved evidence. Review paired replies, original
+  grades, new judgments and estimated usage by role. Pending reviews expose
+  progress counts while keeping the comparison masked.
+- The six official workflows, runtime profiles and Docker recipes are unchanged.
+
 ## 0.6.1 — 2026-12-13
 
 - Keep the selected Codex model, reasoning effort and version pin together
