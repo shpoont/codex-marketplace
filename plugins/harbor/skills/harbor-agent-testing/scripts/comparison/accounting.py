@@ -16,7 +16,7 @@ def usage_report(records, harbor_version, *, codex, resumed, loaded=False, error
     """Report known usage separately from completeness, preserving native sums."""
     cumulative = codex and resumed and harbor_version == "0.25.0"
     old_seed = codex and loaded and harbor_version == "0.25.0"
-    supported = harbor_version in ("0.25.0", "0.28.0")
+    supported = harbor_version in ("0.25.0", "0.28.0", "0.31.0")
     basis = ("unreviewed_runtime" if not supported else
              "unknown_loaded_history_baseline" if old_seed else
              "latest_cumulative_codex_session" if cumulative else
@@ -159,7 +159,7 @@ def instant(value):
 
 def account(records, version, observed):
     """An optional measurement export supplies coordinator activity and explicit rates."""
-    require(version in ('0.25.0', '0.28.0'), 'Unknown usage profile')
+    require(version in ('0.25.0', '0.28.0', '0.31.0'), 'Unknown usage profile')
     allowed = {'window', 'rates', 'coordinator', 'coordinator_total', 'retries', 'scope'}
     require(isinstance(observed, dict) and set(observed) <= allowed, 'Unknown accounting input')
     window, rates = observed.get('window'), observed.get('rates', {})

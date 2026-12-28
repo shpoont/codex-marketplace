@@ -7,6 +7,7 @@ run once to freeze inputs, then repeat run with a fresh output each time.
   python -IB comparison run frozen.json --profile profile --output run-01
   python -IB comparison resume frozen.json --profile profile --output run-01
   python -IB comparison report run-01 --output review-01
+  python -IB comparison view run-01 --profile profile --job sample --step task
   python -IB comparison report review-01/evidence.zip --output replay-01
 
 Add --report DIR to run or resume to collect and report in the same command.
@@ -41,6 +42,7 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import re
 from pathlib import Path
 import shutil
@@ -55,6 +57,7 @@ from cleanup import engine, recover
 from evidence import excluded_usage, inspect
 from monitor import activity, event, monitor, owner
 from report import destination, generate
+from viewer import add_view, view
 from plan import PAIR, check_images, load_plan, prepare, resolve
 from records import child, digest, encode, read, require, snapshot, write
 
@@ -101,6 +104,8 @@ def command(runtime, job, task, work):
             '--output', work / 'native', '--name', 'comparison', '--codex-version', runtime.guest]
     if agent == 'codex':
         args.extend(['--model', job['model'], '--effort', job['effort'], '--web-search', 'disabled'])
+        if runtime.harbor == '0.31.0':
+            args.extend(['--trace-role', job['role']])
         if job['session'] == 'continue':
             args.append('--resume-trajectory')
         for host in job.get('hosts', []):
@@ -356,6 +361,7 @@ def main(argv=None):
     report.add_argument('--output', type=Path, required=True, help='New private report directory')
     report.add_argument('--measurement', type=Path, help='Optional recorded usage and rates JSON')
     report.add_argument('--sha256', help='Expected independent SHA-256 digest of the archive')
+    add_view(actions)
     for action in ('freeze', 'run', 'resume'):
         cmd = actions.add_parser(action, allow_abbrev=False)
         cmd.add_argument('--profile', type=Path, required=True, help='Reviewed project profile')
@@ -378,8 +384,14 @@ def main(argv=None):
             return generate(args.source, args.output, args.measurement, args.sha256)
         profile = args.profile.resolve()
         cache = (args.cache or profile / '.harbor-runtime').absolute()
-        lock = args.lock.absolute()
         runtime = resolve(profile, cache)
+        if args.action == 'view':
+            require(runtime.harbor == '0.31.0', 'Viewing needs a checked 0.31.0 profile. Use the offline report.')
+            if Path(sys.prefix).resolve() != runtime.python.parent.parent.resolve():
+                command = sys.argv[1:] if argv is None else argv
+                os.execv(runtime.python, [str(runtime.python), '-IB', str(Path(__file__).parent), *command])
+            return view(args)
+        lock = args.lock.absolute()
         if args.action == 'freeze':
             require(lock.parent == args.spec.absolute().parent, 'Keep the lock next to the spec')
             plan = prepare(lock.parent, read(args.spec), runtime)

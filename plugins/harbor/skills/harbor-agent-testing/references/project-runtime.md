@@ -70,47 +70,62 @@ Use an existing project equivalent when available. Otherwise, export a
 reviewed profile once. Set `PROFILE` to a new project directory outside the
 plugin. Set `SKILL_DIR` to the package's `skills/harbor-agent-testing` directory.
 
-**If 0.5.0 is installed**, leave it in place. It has no export helper.
-Use the reviewed 0.6.1 package files without installing or enabling them.
-After publication, get the [marketplace snapshot](https://github.com/shpoont/codex-marketplace)
-at the verified commit publishing 0.6.1. Check the release record in
-`.releases/harbor/0.6.1.json` and the manifest in `plugins/harbor`.
-Use that package's `skills/harbor-agent-testing` directory for `SKILL_DIR`.
-Before publication, maintainers can use the verified source package in
-`plugin/`. Keep the working setup if the package or original inputs are
-unavailable or cannot be verified.
+For a new project with the current plugin, go to [choose a profile](#choose-a-profile).
+For an existing project, check its recovery inputs first.
 
-Choose **one** export command.
+### Restore the recorded setup
 
-**Existing 0.5.0 recipes with Harbor 0.25.0.** Compare the saved archive,
-manifest, Python, Harbor and dependency pins with the
-[qualified legacy profile](../assets/profiles/0.25.0/runtime.json) and its
-[dependency lock](../assets/profiles/0.25.0/requirements.lock). Compare
-hashes or relevant pins. Matching recipe hashes alone cannot establish
-an exact restoration. The helper supports only the two supplied profiles.
-If any pin differs, use the project's own restore procedure with its original
-dependencies and verified recipes. If you cannot restore them independently,
-keep the working installation and defer the plugin update. Treat any
-dependency change as a separate upgrade.
+**If plugin 0.5.0 is installed**, leave it in place. It has no export helper.
+For a 0.25.0 restoration, use the reviewed [0.6.1 package](https://github.com/shpoont/codex-marketplace/tree/efa793cfa2d93e4a663854a0031444001aa12343/plugins/harbor).
+Check the [release receipt](https://github.com/shpoont/codex-marketplace/blob/efa793cfa2d93e4a663854a0031444001aa12343/.releases/harbor/0.6.1.json)
+and the manifest in `plugins/harbor` at that same commit.
+Set `SKILL_DIR` from that package without
+installing or enabling it. For another version, verify that the selected
+package includes the requested profile. Maintainers can use a reviewed
+source package before publication.
 
-Use this command only for a matching 0.25.0 profile.
+**Before restoring an existing project**, match the saved helper if present,
+archive, manifest, Python, Harbor and dependency pins to the intended profile.
+For 0.5.0 recipes, check the [0.25.0 profile](../assets/profiles/0.25.0/runtime.json)
+and [dependency lock](../assets/profiles/0.25.0/requirements.lock).
+A matching archive alone cannot establish equivalence. If a pin differs
+or cannot be verified, use the project's verified restoration procedure.
+If you cannot restore the original inputs, keep the working installation
+and defer the update. Treat a dependency change as a separate upgrade.
+
+### Choose a profile
+
+Choose **one** profile. Plugin versions and Harbor runtime versions are
+independent. Keep an existing project on its recorded version. Exporting
+creates recoverable inputs in a new directory. It does not install software
+or switch the project.
+
+**New project or approved upgrade to Harbor 0.31.0**
 
 ```sh
-python -IB "$SKILL_DIR/scripts/project_runtime.py" export --harbor 0.25.0 --output "$PROFILE"
+python -IB "$SKILL_DIR/scripts/project_runtime.py" export --harbor 0.31.0 --output "$PROFILE"
 ```
 
-**New project with Harbor 0.28.0**
+**Existing project on Harbor 0.28.0**
 
 ```sh
 python -IB "$SKILL_DIR/scripts/project_runtime.py" export --harbor 0.28.0 --output "$PROFILE"
 ```
 
-Keep the exported bootstrap, profile, hash-locked requirements, license and
-any supplied ZIP together.
+**Restore Harbor 0.25.0 with the 0.5.0 recipes**
+
+```sh
+python -IB "$SKILL_DIR/scripts/project_runtime.py" export --harbor 0.25.0 --output "$PROFILE"
+```
+
+Keep the exported helper, runtime record, lock, license and supplied ZIP together.
 Preserve these inputs independently of the plugin under the [license](../../../LICENSE).
-Do not distribute copies without permission. The old profile retrieves its
-ZIP from a fixed public commit during setup or accepts a matching local ZIP
-with `setup --archive FILE`. The new profile includes its ZIP.
+Do not redistribute original plugin material without permission.
+[Third-party materials](../../../THIRD_PARTY_NOTICES.md) retain their own terms.
+
+The 0.25.0 profile retrieves its ZIP from a fixed public commit during
+setup or accepts a matching local ZIP
+with `setup --archive FILE`. The other profiles include their ZIPs.
 
 Setup requires a POSIX host, Python **3.14** and `uv`. The tested host was
 Apple silicon macOS with Linux ARM64 Docker. Check other platforms before use.
@@ -124,15 +139,22 @@ python -IB "$PROFILE/project_runtime.py" setup
 python -IB "$PROFILE/project_runtime.py" check
 ```
 
-Pass the reported interpreter and recipes to the existing launcher, or call
-`checked()` from the trusted project copy before launch. Run scripts with
-`-B` even for help commands. Cached Python bytecode inside the recipe
-directory causes the next integrity check to fail. Record the command,
-profile and image identities with the project. Preserve cases, fixtures,
-weights, pass rules and skill inputs. Supply any intentionally tested skill
-explicitly and verify its actual delivery.
+### Connect the project command
 
-For a first 0.28.0 smoke test, set `WORK` to disposable storage outside Git.
+Pass the `interpreter` and `recipes` paths from `check` to the project's launcher.
+A Python launcher that imports the trusted exported [helper](../scripts/project_runtime.py)
+as `project_runtime` can use `python, recipes = project_runtime.checked()`
+for the default cache. With no existing launcher, start with the control
+below and use the selected recipe's README for the project command.
+
+Use `-B` even for help commands. Cached Python bytecode in the recipe directory
+causes the next integrity check to fail. Record the command, profile and image
+identities with the project. Preserve cases, fixtures, weights, pass rules and
+skill inputs. Supply any intentionally tested skill explicitly and verify
+its actual delivery.
+
+For a first smoke test on 0.31.0 or a restored 0.28.0 profile, set `WORK`
+to disposable storage outside Git.
 In the recipe directory printed by `check`, inspect `examples/docker-codex-i01/`,
 including `solution/solve.sh`, the Dockerfiles and the verifier. The following
 control uses Docker without a model. Each output directory must be new.
@@ -161,7 +183,31 @@ rebuild, run cases or change files for this inspection.
 
 Report the versions, relevant changes, affected recipes, evidence still
 applicable and smallest necessary project action. A newer release alone
-requires no project change. Check these differences for 0.25.0 to
+requires no project change.
+
+### Moving to Harbor 0.31.0
+
+Check the [release notes](https://github.com/harbor-framework/harbor/releases/tag/v0.31.0)
+and the [tested combinations](validated-recipes.md#what-was-tested-on-harbor-0310).
+For a direct upgrade from 0.25.0, also check the [schema, retries and reducer changes](#moving-from-harbor-0250-to-0280).
+You can check those changes without installing 0.28.0.
+
+Keep each profile's own helper and recipes. For authorized changes, follow
+[upgrade or rollback](#upgrade-or-roll-back).
+
+- Check dependency pins in custom launchers, graders and report readers.
+  Check [usage counters](result-interpretation.md#score-validity-and-denominators)
+  and [trace evidence](validated-recipes.md#check-trace-evidence) separately
+  against the producing version. Recheck the project's independent verifier.
+- Check artifact receipts, exclusions, protected Worker checks and actual network
+  routes. Old DNS and ping expectations can misclassify the newer restrictions.
+  A raw reward cannot establish successful collection or isolation.
+- Reviewing a [saved trial](trial-viewer.md) is optional. Do not start a
+  general viewer over a jobs directory or enable recording for this purpose.
+
+### Moving from Harbor 0.25.0 to 0.28.0
+
+Check these differences for 0.25.0 to
 [0.28.0](https://github.com/harbor-framework/harbor/releases/tag/v0.28.0).
 
 - Keep the archive and framework paired. Job configuration moves from
@@ -177,19 +223,29 @@ requires no project change. Check these differences for 0.25.0 to
   off by default. The 0.28.0 file observer retained deleted text and missed
   a pipe and symlink in a transfer control. Revisions add storage and can
   retain sensitive content. Use receipts and logs for transfer integrity.
-  SSH transport and the viewer remain unqualified. Review privacy, retention
+  SSH transport and the 0.28.0 viewer remain unqualified. Review privacy, retention
   and transport before any separate recording trial.
 
 ## Upgrade or roll back
 
 With explicit upgrade scope, capture the working command, dependencies,
 image IDs, cases, graders and representative result. If the launcher still
-depends on the plugin, first [restore its existing profile](#set-up-a-project)
-and point the launcher at the verified project paths. Verify it runs without
-the plugin. Review that result separately.
+depends on the plugin cache or system Harbor, first [restore its existing profile](#set-up-a-project).
+Point the launcher at the verified project paths. Verify that it runs
+independently of both the cache and system Harbor. Review that result
+separately before upgrading.
 
+Review the applicable version changes for [0.31.0](#moving-to-harbor-0310)
+or [0.28.0](#moving-from-harbor-0250-to-0280).
 Set up the requested version alongside the old one. Change only the selected
-dependencies and necessary adapter code. Compare canonical inputs and grading,
+dependencies and necessary adapter code.
+
+Keep each profile's own helper and recipes. When upgrading a project that uses
+the optional comparison runner, stage the entire new `comparison/` directory
+alongside the old one. Preserve the old lock and attempts. Freeze a new plan
+for the selected runtime. Never resume an old attempt under a different profile.
+
+Compare canonical inputs and grading,
 including fixtures, weights and pass rules. Run affected positive, negative
 and error controls. For an authorized live check, run a representative case
 and repeat it with the same inputs, runner and settings in a fresh output

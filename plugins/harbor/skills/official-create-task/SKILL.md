@@ -7,7 +7,8 @@ description: Official Harbor Create Task workflow, packaged with local safeguard
 
 1. Read and apply the [package safeguards](../../references/official-skill-policy.md)
    in a completed first step before opening the upstream guide. Do not fetch
-   these two documents concurrently.
+   these two documents concurrently. In this file's path, replace
+   `skills/official-create-task/SKILL.md` with `references/official-skill-policy.md`.
 2. Then read and follow the [official upstream guide](upstream/guide.md) for this
    workflow, within the user's authorized scope and the verified installed contract.
    Upstream examples and defaults do not override the package safeguards.
@@ -21,8 +22,8 @@ paths and the CLI name and version. Omit local usernames and host paths.
 If model, effort or sign-in is undecided, leave those choices open and omit
 the launch command.
 
-For a Harbor 0.28.0 job file, edit the existing Codex entry in `agents` in
-place. Preserve all other fields. This example includes an existing pin.
+For a Harbor 0.28.0 or 0.31.0 job file, edit the existing Codex entry in
+`agents` in place. Preserve all other fields. This example includes an existing pin.
 
 ```json
 {"name":"codex","model_name":"<approved-model>",

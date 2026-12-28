@@ -3,13 +3,13 @@
 Use these recipes for the owner's repeatable project tests. First apply
 [package safeguards](../../../references/official-skill-policy.md). The selected
 installed commands and APIs remain authoritative. Use the project's own
-[runtime and recipes](project-runtime.md). The 0.6.1 archive targets Harbor
-**0.28.0**. Projects on the 0.5.0 archive retain Harbor **0.25.0**. Both use
+[runtime and recipes](project-runtime.md). Choose **Harbor 0.31.0** for new
+projects. Keep the 0.28.0 and 0.25.0 archives with their matching profiles.
+The tested combinations use
 guest Codex **0.167.0**, Linux ARM64 Docker, **GPT-6.1 Sol / High**, the existing
 ChatGPT sign-in and Reward Kit **0.2.4** where applicable. These are tested
 settings. Confirm agreement for each live role and check the actual runtime,
-Docker and image identities before execution. A
-different version, platform or combination needs relevant compatibility checks.
+Docker and image identities before execution. A different version, platform or combination needs relevant compatibility checks.
 Compare the changed component with the selected recipe's pins and native API;
 repeat its affected model-free good/bad controls and one representative live
 case before relying on that changed profile. Reuse unchanged evidence with its
@@ -73,8 +73,8 @@ README with preparation and run commands. Numbered recipes map to
 `docs/iNN-*.md` qualification records (for example, I06 uses
 `docs/i06-atif-loading.md`); the adaptive record is
 `docs/subscription-acp-qualification.md`. These dated records describe their
-original 0.25.0 checkpoints. See [0.28.0 validation](#what-was-tested-on-harbor-0280)
-for the newer evidence and [version notes](project-runtime.md#check-compatibility-without-changing-the-project)
+original 0.25.0 checkpoints. See [0.31.0 validation](#what-was-tested-on-harbor-0310),
+[0.28.0 validation](#what-was-tested-on-harbor-0280) and [version notes](project-runtime.md#check-compatibility-without-changing-the-project)
 for migration limits. Use the selected archive's README for commands.
 
 | Need | Example under `examples/` | Tested scope or limit |
@@ -86,7 +86,7 @@ for migration limits. Use the selected archive's README for commands.
 | ATIF history and later fresh/resumed steps | `docker-codex-i06-atif`, `docker-codex-i06-atif-workflow` | Task/run precedence; conversion limits retained |
 | Task/job skills | `docker-codex-i07-skills` | Delivery and precedence, rather than presence alone |
 | Local tools/MCP; Compose services | `docker-codex-i08-mcp`, `docker-codex-i08-compose` | Local stdio/HTTP and service fixtures; no connected-account claim |
-| Restricted network and native web controls | `docker-codex-i09-network` | Allowed/blocked routes measured; DNS and ICMP remain reachable, so no complete-egress claim |
+| Restricted network and native web controls | `docker-codex-i09-network` | Check the version-specific DNS, protocol and web controls below. No complete-egress claim |
 | Shared/separate artifact transfer; submitted code | `docker-codex-i10-transfer`, `docker-codex-i10-worker` | Actual transfer receipts and exclusion checks; Reward Kit's Worker runs submitted code with configured private paths protected; Worker setup/cleanup errors invalidate trial evidence |
 | Subscription Codex judge; regrading | `docker-codex-i11-judge` | Explicit judge role/settings and calibrated rubric; regrade saved evidence without rerunning targets |
 | Exec map; reviewed reducer | `docker-codex-i12-exec` | Sequential map and manual reducer checkpoint; no automatic fan-out claim |
@@ -101,10 +101,61 @@ multi-step simulation remain unqualified or unsupported. Do not substitute
 scripted follow-ups and label them adaptive. Do not modify installed Harbor to
 enable the opt-in adapter.
 
+## What was tested on Harbor 0.31.0
+
+| Area | Observed behavior and limits |
+| --- | --- |
+| I01–I04 | File changes, an unchanged two-case repeat, fresh sessions with retained files, early stopping and a continued correction. An unattempted required step can leave a raw positive reward ineligible. |
+| I05–I06 | Native and ATIF v1 seeds, task and run precedence, later fresh or resumed steps and [trace checks](#check-trace-evidence). History loading does not restore files. |
+| I07–I09 | Skill precedence, developer instructions, local tools, Compose state and restricted routes. Public cached web worked when selected. The restricted profile disabled native web. |
+| I10–I11 | Shared and separate transfer, excluded or missing artifacts, Worker denials and cleanup, calibrated subscription judge and regrade of a saved answer. No general judge accuracy claim. |
+| I12 | Sequential map, approved reducer reusing the checked map and one pinned import with its reference solution. Validate input, output and runtime identities before reuse. |
+| Adaptive | Two single-step opt-in conversations. The simulated user produced v1. The target had native records. Neither establishes target v2 support. |
+| Comparison | Continued participants and fresh masked reviewers, interrupted collection, recovery, offline replay and [reviewed trial excerpts](trial-viewer.md). Project-specific scoring remains separate. |
+
+For restricted I09 controls on 0.31.0, local service names still resolved.
+Only the permitted alias worked under the allowlist. Neither alias worked
+under no-network. Check actual HTTP and TLS responses, TCP and UDP payloads,
+external DNS and the agent's dropped `NET_RAW` capability. Failed ping alone
+cannot prove an ICMP boundary.
+
+In the original 0.25.0 and 0.28.0 restricted controls, DNS and ICMP remained reachable.
+Keep the older recipes for their original environments. A project that
+requires full isolation needs separate evidence for that requirement.
+
+For I10, compare the declared and transferred file sets, sizes and digests.
+Review filtered and missing files even on a raw pass. Exclude affected
+scores if transfer, protected inputs or Worker cleanup cannot be verified.
+Preserve the original reward and evidence for diagnosis.
+
+## Check trace evidence
+
+ATIF records the interaction as a trajectory. Verify it against native
+Codex records because conversion can change how actions are grouped.
+For each native Codex step on 0.31.0 the Docker runner requests both ATIF
+versions by default. The separate case command also accepts
+`--atif-version 1` or `--atif-version 2` for one output format. Comparisons need both.
+Select a native Codex rollout or ATIF v1 for history loading. Neither v2
+JSONL file is a supported seed.
+
+Keep the original stdout, rollout and per-step trace receipt. Match role,
+session, requested and observed files, hashes and exact reply references.
+V1 uses `trajectory.json`. V2 uses `trajectory.atif.jsonl` with
+`trajectory.atif-e.jsonl`. Step numbers can differ.
+Match actions by their recorded IDs and results. Confirm continued prefixes
+and count [new usage](result-interpretation.md#score-validity-and-denominators) once.
+A missing requested file, altered reply, ambiguous session or unexpected
+conversion leaves the affected score unverified. Keep all originals.
+
+These checks cover one native session per Codex step. Keep Oracle controls,
+judge calls and adaptive role records distinct. A viewer excerpt or a
+converted trace cannot replace native evidence or change a grade.
+
 ## What was tested on Harbor 0.28.0
 
-The maintainer checks below used the Docker profile above. They cover the
-examples. The package omits private development records and raw trial data.
+Plugin 0.6.1 supplied the recipe archive for Harbor 0.28.0.
+These checks cover its Docker examples. The package omits private development
+records and raw trial data.
 For a project decision, compare its own saved inputs, grades and receipts with
 the selected recipe. Other feature combinations need their own evidence.
 
@@ -112,7 +163,7 @@ the selected recipe. Other feature combinations need their own evidence.
 | --- | --- | --- |
 | I01–I02 | Positive, negative and incomplete collection controls, a live case and two unchanged rounds of a two-case suite | The suite reused the I01 calibration. |
 | I03–I06 | Fresh steps, retained files, early stopping, resumed correction, native and ATIF seed loading, precedence and usage | Conversion limits also rely on unchanged fixture checks. Loading a conversation does not restore files. |
-| I07–I09 | Skill precedence, developer instructions, local tools, Compose, network routes and cached web controls | No connected accounts or complete network isolation claim. |
+| I07–I09 | Skill precedence, developer instructions, local tools, Compose, network routes and cached web controls | DNS and ICMP remained reachable in restricted controls. No connected accounts or complete network isolation claim. |
 | I10–I11 | Shared and separate transfer, unsafe artifacts, Worker protections, judge controls, a live target and judge, and a regrade without a new target | These checks qualify the evidence path. They do not establish general judge accuracy. |
 | I12 | Map, separately reviewed reducer and one imported task with its reference solution | No automatic fan-out or additional benchmarks. |
 | Adaptive | Two single-step conversations through the opt-in adapter | The limits above still apply. |

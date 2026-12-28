@@ -142,6 +142,15 @@ def panel(person, index, sources, docs):
     text += '<h4>File evidence</h4>' + change_list(turn['changes'], prior, turn['files'], docs)
     if source:
         text += details('Native stream SHA-256', source)
+    if not person['retained'] and turn.get('trace', {}).get('harbor') == '0.31.0':
+        cmd = f'python -IB comparison view RUN --profile PROFILE --job {name} --step {turn["step"]}'
+        cmd += ' --record ' + sha(encode(sources[name]))
+        text += ('<details><summary>Inspect this turn in Harbor</summary><p>Use the original run and a '
+                 'checked 0.31.0 profile. Replace RUN and PROFILE in this project command.</p>'
+                 f'<pre>{h(cmd)}</pre><p>Review the excerpt before opening the local link in another tab. '
+                 'Look under Trajectory for the reply and tool results, Verifier for the grade and '
+                 'Artifacts for selected files. Close that tab to return here. '
+                 'The compact archive alone cannot open a trial.</p></details>')
     return text + '</article>'
 
 

@@ -1,14 +1,15 @@
 ---
 name: harbor-agent-testing
-description: Run, resume or review a project's Harbor comparison. Use this skill to finish interrupted tests, repeat existing suites, investigate results, create agent tests, check compatibility, upgrade or roll back. Reserve Official Harbor Exec for specific harbor exec jobs.
+description: Run, resume or review a project's Harbor comparison. Use this skill to finish interrupted tests, repeat existing suites, investigate results, inspect a saved trial or ATIF trace, create agent tests, check compatibility, upgrade or roll back. Reserve Official Harbor Exec for specific harbor exec jobs.
 ---
 
 # Harbor Agent Testing
 
 **Read and apply the [package safeguards](../../references/official-skill-policy.md)
-first, in a separate step.** Resolve links from this directory. If the read
-fails, correct the path and read the policy successfully before opening
-other references. Design or review alone authorizes neither execution nor publication.
+first, in a separate step.** In this file's path, replace
+`skills/harbor-agent-testing/SKILL.md` with `references/official-skill-policy.md`.
+If the read fails, correct the path and read the policy successfully before
+opening other references. Design or review alone authorizes neither execution nor publication.
 
 Identify the user's decision, project criteria, current stage, existing evidence,
 next necessary action and stopping condition. On resumption, reconcile the
@@ -30,7 +31,9 @@ existing harness before proposing changes.
    question, frozen inputs, roles, rounds, rubric and evidence requirements.
    Keep valid failures. Never retry to improve a score. Skip raw logs and
    individual records unless a required check, specific gap or dispute needs
-   them. Read only the relevant excerpt.
+   them. Read only the relevant excerpt. [Check trace evidence](references/validated-recipes.md#check-trace-evidence)
+   for a disputed ATIF record or [inspect a saved trial](references/trial-viewer.md)
+   for one reply.
 3. **For authorized execution, use the project's verified command by default.**
    Let the runner verify, wait, recover and report. Review its summary as above.
    See [repeat comparisons](references/repeat-comparisons.md) for commands or setup.

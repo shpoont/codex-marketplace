@@ -16,7 +16,9 @@ completed, valid scored, invalid, cancelled, and unattempted trials; distinguish
 retries from independent evaluation attempts. Identify the case and attempt
 behind every counted outcome, including errors recorded on individual steps.
 
-Use the producing version and native records. Count fresh sessions separately.
+Use the producing version and native records. Count usage by role and
+session before aggregating. Separate participants, reviewers, simulated users,
+judges and regrades where applicable. Keep unknown usage distinct from zero.
 These rules cover normalized `agent_result` token counts in the tested Codex
 recipes. For other agents or raw logs, check how the adapter counts usage.
 
@@ -26,8 +28,12 @@ recipes. For other agents or raw logs, check how the adapter counts usage.
   For example, 1,400 total input tokens minus 1,000 at the start means 400
   new input tokens. Label that calculation separately. If the baseline or
   counter semantics are uncertain, leave new usage unknown.
-- **Harbor 0.28.0.** Sum the recorded step deltas. Do not subtract the
-  history baseline again.
+- **Harbor 0.28.0 and 0.31.0.** Sum the recorded step deltas. Do not
+  subtract the history baseline again. For example, steps with 400 and 300
+  new input tokens used 700. Where available, reconcile with unique native
+  response IDs. A resumed history may include earlier responses. Count each
+  new response once, excluding verified seed history. Never add ATIF usage
+  to the same native counts.
 
 Flag missing or inconsistent fields and label partial totals. Cost estimates
 do not establish subscription charges.
@@ -35,9 +41,11 @@ do not establish subscription charges.
 Count one independent sample per original trial, excluding replacements and
 regrades. Report attempts, retries, steps, judge calls, actual judge sessions
 and regrades separately. A retry can replace a result while its usage remains
-in the job total. Keep a project score out of the denominator when transfer,
-custody, required grading or the cause of an error remains unverified, even
-if Harbor aggregated a number. Retain the native result and explain why.
+in the job total. Exclude the affected trial or attempt from the project's
+valid-scored denominator when transfer, custody, required grading or the
+cause of an error remains unverified, even if Harbor aggregated a number.
+Use the unit defined by the metric. Retain the native result and explain
+each exclusion.
 
 Apply the error policy of the release that produced the result, including
 recorded overrides. If it cannot be verified, flag the affected score for

@@ -26,6 +26,16 @@ def find(kind, prefix):
     return found[0] if found else None
 
 
+def project_images(name, cfg):
+    projects = {name.lower() + '__env': cfg['environment']['docker_image']}
+    default = cfg.get('verifier', {}).get('environment')
+    for step in cfg.get('steps') or [{'name': 'trial'}]:
+        env = step.get('verifier', {}).get('environment', default)
+        require(env and env.get('docker_image'), 'Missing verifier image for cleanup')
+        projects[name.lower() + '__verifier__' + step['name']] = env['docker_image']
+    return projects
+
+
 def recover(work, expected_engine):
     """Normal per-case teardown stays in the pinned runner. Never prune by prefix or force-stop."""
     native = work / 'native'
@@ -46,10 +56,7 @@ def recover(work, expected_engine):
             and trial['config']['task']['path'] == str((work / 'task').resolve()),
             'Missing or conflicting Docker ownership evidence')
     cfg = config(work / 'task')
-    projects = {name.lower() + '__env': cfg['environment']['docker_image']}
-    for step in cfg.get('steps') or [{'name': 'trial'}]:
-        env = step.get('verifier', {}).get('environment', cfg['verifier']['environment'])
-        projects[name.lower() + '__verifier__' + step['name']] = env['docker_image']
+    projects = project_images(name, cfg)
     agents = {o['container'] for o in read(native / 'isolation.json')}
     removed = []
     for kind, prefix in pending:

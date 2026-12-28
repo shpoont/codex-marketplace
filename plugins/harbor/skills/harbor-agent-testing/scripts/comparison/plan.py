@@ -9,8 +9,9 @@ import tomllib
 from bundle import baselines
 from records import child, decode, digest, encode, identifier, read, require, snapshot
 
-# This helper is the project copy shipped with 0.6.1, checked before executing it.
-BOOTSTRAP = 'c74a90e1ccb378e761e86cac7aec6ca5e80ee0d517b8de3b698c47fd36842d8c'
+# Check the helper before executing it, then bind its supported profile.
+LEGACY_BOOTSTRAP = 'c74a90e1ccb378e761e86cac7aec6ca5e80ee0d517b8de3b698c47fd36842d8c'
+BOOTSTRAP = '0ab2706a87a1e7bf984d82df0b7e07f3779e8ba71b0de0e1821c246f86b9d157'
 PAIR = '{{PAIR}}'
 
 
@@ -21,20 +22,23 @@ class Runtime:
     archive: str
     python: Path
     runner: Path
+    bootstrap: str = LEGACY_BOOTSTRAP
 
     def identity(self):
         return dict(harbor=self.harbor, guest=self.guest, archive=self.archive,
-                    runner=digest(self.runner), bootstrap=BOOTSTRAP)
+                    runner=digest(self.runner), bootstrap=self.bootstrap)
 
 
 def resolve(profile, cache):
     helper = profile / 'project_runtime.py'
-    require(digest(helper) == BOOTSTRAP, 'Restore the reviewed project_runtime.py before launch')
+    bootstrap = digest(helper)
+    supported = {LEGACY_BOOTSTRAP: ('0.25.0', '0.28.0'), BOOTSTRAP: ('0.31.0',)}
+    require(bootstrap in supported, 'Restore the reviewed project_runtime.py before launch')
     data = decode(subprocess.check_output([sys.executable, '-IB', helper, '--cache', cache, 'check'],
                                           timeout=120))
-    require(data['harbor'] in ('0.25.0', '0.28.0'), 'Unqualified project runtime')
+    require(data['harbor'] in supported[bootstrap], 'Unqualified project runtime')
     return Runtime(data['harbor'], data['guest_codex'], data['archive_sha256'],
-                   Path(data['interpreter']), Path(data['recipes']) / 'tooling/run_docker_case.py')
+                   Path(data['interpreter']), Path(data['recipes']) / 'tooling/run_docker_case.py', bootstrap)
 
 
 def check_images(images):

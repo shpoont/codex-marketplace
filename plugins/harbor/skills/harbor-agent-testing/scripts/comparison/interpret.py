@@ -4,7 +4,7 @@ import re
 
 from accounting import account
 from plan import decision_policy, validate_jobs
-from records import decode, identifier, require
+from records import check_trace, decode, identifier, require
 
 
 def changes(old, new):
@@ -111,6 +111,11 @@ def interpret(bundle):
     rows, exclusions = {}, []
     for job, row in zip(jobs, records):
         check_record(job, row)
+        if (bundle['harbor'] == '0.31.0' and not row.get('retained')
+                and row['role'] != 'control' and row['status'] != 'invalid'):
+            for t in row['turns']:
+                check_trace(t.get('trace', {}), version=bundle['harbor'], role=row['role'],
+                            step=t['step'], session=t['session'], reply=t['reply'])
         rows[row['id']] = row
         if row['status'] == 'invalid':
             exclusions.append(dict(job=job['id'], reason=row.get('error', 'Invalid evidence')))

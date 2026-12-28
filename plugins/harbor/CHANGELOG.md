@@ -9,6 +9,18 @@ Record changes that affect Harbor users and any required update actions.
 Users should understand evaluation capabilities, prerequisites and safe use
 from the installed package.
 
+## 0.8.0
+
+- For new projects, select the [Harbor 0.31.0 profile](skills/harbor-agent-testing/references/project-runtime.md).
+  Keep working 0.25.0 and 0.28.0 setups. Upgrades are optional. Check
+  custom launchers, verifiers and usage calculations before switching.
+- Check [ATIF v2 and v1 evidence](skills/harbor-agent-testing/references/validated-recipes.md#check-trace-evidence)
+  against native Codex records. Compare continued runs using the accounting
+  rules of the version that produced them.
+- [Inspect one participant turn](skills/harbor-agent-testing/references/trial-viewer.md)
+  from a completed 0.31.0 comparison. Review the excerpt before opening
+  Harbor's local viewer. Keep the offline report for cross-trial decisions.
+
 ## 0.7.0 — 2026-12-27
 
 - Use the existing project command to [repeat a comparison](skills/harbor-agent-testing/references/repeat-comparisons.md)

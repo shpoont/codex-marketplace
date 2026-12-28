@@ -20,10 +20,13 @@ import zipfile
 
 
 ROOT = Path(__file__).resolve().parent
+EXPORTED = (ROOT / 'runtime.json').is_file()
 REPAIR = 'Use setup in a fresh cache or restore the reviewed inputs.'
 # The project retains this bootstrap with its reviewed profile. Changing a
 # version or a source in runtime.json alone cannot silently select new code.
+LEGACY_BOOTSTRAP = 'c74a90e1ccb378e761e86cac7aec6ca5e80ee0d517b8de3b698c47fd36842d8c'
 PROFILES = {
+    '0.31.0': '6ee4c35d2efc7c47a510f3fc6526fc098f3380a953495efbf66844daa6afbe86',
     '0.25.0': '7856aac91bbd617cdb6fc2580f41003d736dd722cfc762b5df39377f17bbee01',
     '0.28.0': 'a220f6179df3d69b643da78119b3fd2ff528da5cb91240bcdc07b89e685d6222',
 }
@@ -55,6 +58,8 @@ def read_profile(root):
     if sha(raw) not in PROFILES.values():
         raise ValueError('Unrecognized runtime.json. Restore the reviewed project profile and bootstrap.')
     profile = json.loads(raw)
+    if EXPORTED and profile['harbor'] != '0.31.0':
+        raise ValueError('Restore the original reviewed bootstrap for this profile.')
     pins = requirements(verified(root / 'requirements.lock', profile['requirements_sha256']))
     if pins.get('harbor') != profile['harbor']:
         raise ValueError('Harbor version and requirements disagree. Restore the matching profile.')
@@ -103,13 +108,17 @@ def export_profile(version, output):
     profile = read_profile(source)
     if profile['harbor'] != version:
         raise ValueError('Profile directory and Harbor version disagree.')
-    files = {'project_runtime.py': Path(__file__).read_bytes(),
+    # Legacy comparisons freeze the bootstrap's bytes as part of their identity.
+    current = version == '0.31.0'
+    helper = (Path(__file__).read_bytes() if current else
+              verified(assets / 'profiles/legacy-bootstrap.py', LEGACY_BOOTSTRAP))
+    files = {'project_runtime.py': helper,
              'runtime.json': verified(source / 'runtime.json', PROFILES[version]),
              'requirements.lock': verified(source / 'requirements.lock', profile['requirements_sha256']),
              'LICENSE': (ROOT.parents[2] / 'LICENSE').read_bytes(),
              '.gitignore': b'/.harbor-runtime/\n'}
     if 'archive_url' not in profile:
-        files['validated-recipes.zip'] = unpack(assets / 'validated-recipes.zip', profile)
+        files['validated-recipes.zip'] = unpack((source if current else assets) / 'validated-recipes.zip', profile)
     output.mkdir(parents=True, mode=0o700)
     for name, data in files.items():
         (output / name).write_bytes(data)

@@ -87,3 +87,21 @@ def write(path, obj, *, new=False):
                 os.replace(tmp, path)
         finally:
             tmp.unlink(missing_ok=True)
+
+
+def check_trace(trace, *, version, role, step, session, reply):
+    """Check links in the portable receipt even when native files remain with the project."""
+    expected = {'trajectory.json', 'trajectory.atif.jsonl', 'trajectory.atif-e.jsonl', 'codex.txt'}
+    files = trace.get('files', {})
+    refs = trace.get('reply', {})
+    require(trace.get('verified') is True and not trace.get('problems') and trace.get('role') == role
+            and trace.get('harbor') == version and trace.get('step') == step and not trace.get('conversion')
+            and trace.get('requested') == trace.get('observed') == ['1', '2'] and trace.get('session') == session
+            and refs.get('sha256') == hashlib.sha256(reply.encode()).hexdigest()
+            and all(type(refs.get(k)) is int and refs[k] > 0 for k in ('stdout_line', 'rollout_line'))
+            and set(trace.get('views', {})) == {'1', '2'}
+            and all(type(view.get('step')) is int and view['step'] > 0 for view in trace['views'].values())
+            and expected <= files.keys() and len(files) == len(expected) + 1
+            and sum(k.startswith('sessions/') and k.endswith('.jsonl') for k in files) == 1
+            and all(re.fullmatch('[a-f0-9]{64}', v) for v in files.values()),
+            'Missing or inconsistent native trace receipt')

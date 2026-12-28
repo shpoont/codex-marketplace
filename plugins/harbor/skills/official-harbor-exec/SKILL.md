@@ -7,7 +7,8 @@ description: 'Use for `harbor exec` jobs, compiling files, directories or globs 
 
 1. Read and apply the [package safeguards](../../references/official-skill-policy.md)
    in a completed first step before opening the upstream guide. Do not fetch
-   these two documents concurrently.
+   these two documents concurrently. In this file's path, replace
+   `skills/official-harbor-exec/SKILL.md` with `references/official-skill-policy.md`.
 2. For suite setup, compatibility, upgrades or rollback, switch to
    [Harbor Agent Testing](../harbor-agent-testing/SKILL.md) before inspecting
    project files. Skip the Exec guide. Check dependency files by digest or exact pin
@@ -27,7 +28,7 @@ description: 'Use for `harbor exec` jobs, compiling files, directories or globs 
 4. Resolve guide-relative references and helpers from `upstream/` in this
    installed skill. Use the policy's prefixed names for cross-skill routing.
 
-- **Harbor 0.28.0.** Keep Exec schema `"2.0"` and `n_samples`. For the
+- **Harbor 0.28.0 and 0.31.0.** Keep Exec schema `"2.0"` and `n_samples`. For the
   map-reduce example to parse, add `reduce.task.output_dir` in a working
   copy. Before compiling either YAML example, also set `map.compile.output_dir`.
   The parser accepts a missing map directory but compilation fails without it.

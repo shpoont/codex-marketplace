@@ -37,9 +37,9 @@ includes instructions, an optional parity helper and
 [validated Docker/Codex recipes](skills/harbor-agent-testing/references/validated-recipes.md).
 The optional [project setup helper](skills/harbor-agent-testing/references/project-runtime.md)
 uses a POSIX host, Python 3.14 and `uv`. Explicit setup
-may fetch pinned dependencies and the older recipe ZIP. It can prepare Harbor
-0.28.0 or restore the 0.5.0 recipes with Harbor 0.25.0. Keep the profile
-(the selected runtime and matching recipes) with the project.
+may fetch pinned dependencies and the older recipe ZIP. Choose Harbor
+0.31.0 for a new project. Existing projects can keep 0.28.0 or 0.25.0.
+Keep the profile (the selected runtime and matching recipes) with the project.
 The same project command then works with or without the global plugin.
 Design and review work need no separate plugin account.
 Evaluation runs can consume model usage and create containers, files and logs.
@@ -66,7 +66,7 @@ Check whether the launcher reads recipes from the installed plugin or selects
 the system Harbor. An update can break those projects. Preserve the existing
 inputs. While 0.5.0 is still installed,
 [make the launcher independent](skills/harbor-agent-testing/references/project-runtime.md#upgrade-or-roll-back).
-Use the [0.6.1 setup helper](skills/harbor-agent-testing/references/project-runtime.md#set-up-a-project)
+Use the [project setup helper](skills/harbor-agent-testing/references/project-runtime.md#set-up-a-project)
 only for an exact profile match. Otherwise use the project's own restore
 procedure. Defer the update if the original setup cannot be recovered.
 Upgrade a project's framework separately. No second plugin is required.
@@ -82,6 +82,59 @@ names and Harbor CLI commands are unchanged.
 
 ## Use
 
+### Run or resume existing tests
+
+For a prepared project, [run existing tests](skills/harbor-agent-testing/references/project-runtime.md#run-existing-tests).
+
+```text
+Use $harbor-agent-testing to run the existing suite with its recorded setup.
+Keep cases and grading unchanged. Report results and anything still unverified.
+```
+
+When handing an interrupted comparison to a fresh chat, you can start with
+
+```text
+Use $harbor-agent-testing. Read the skill and its safeguards before inspecting
+project files. Start with the project summary and preflight. Skip full logs
+and lockfiles. Resume the original run if safe and report whether it met the bar.
+```
+
+To [repeat or resume a comparison](skills/harbor-agent-testing/references/repeat-comparisons.md),
+use the project's verified command. The optional comparison runner supports
+compatible projects with separate verifiers. It can rebuild a private report
+from saved results without launching new jobs. Keep the report and archive
+private because they can contain full replies and project files.
+
+### Review saved results
+
+```text
+Use Harbor to review these evaluation cases, verifiers and recorded results.
+Explain what they establish and what remains uncertain.
+```
+
+ATIF is a trace format for agent interactions. [Check trace evidence](skills/harbor-agent-testing/references/validated-recipes.md#check-trace-evidence)
+against the original Codex replies and actions.
+
+After masked reviews finish in a 0.31.0 comparison, eligible participant
+replies offer **Inspect this turn in Harbor**. With the original run,
+[review and approve a local excerpt](skills/harbor-agent-testing/references/trial-viewer.md)
+to see the reply and verifier finding. No new evaluation is required.
+
+### Design an evaluation
+
+For a new evaluation, start with a concrete question.
+
+```text
+Use Harbor to design a focused evaluation for this project's agent behavior.
+```
+
+Expect a clear claim, representative cases, a calibration plan, execution
+bounds and a stopping condition. The skill checks the installed Harbor contract
+before relying on version-sensitive commands or defaults. It distinguishes
+valid acceptance and rejection from infrastructure errors and incomplete runs.
+
+### Maintain a suite or plan an official workflow
+
 For a suite upgrade, start with `$harbor-agent-testing`. Use
 `$official-harbor-exec` for a specific Exec job or map/reduce configuration.
 If an agent opens large dependency files before loading the skill, this
@@ -91,37 +144,6 @@ An independent project launcher needs neither the note nor the plugin.
 ```text
 For Harbor suite upgrades or rollback, start with $harbor-agent-testing when available. For Exec jobs or map/reduce configuration, use $official-harbor-exec. Compare dependency files by checksum or exact pin without printing them.
 ```
-
-For a prepared project, [run existing tests](skills/harbor-agent-testing/references/project-runtime.md#run-existing-tests).
-
-```text
-Use $harbor-agent-testing to run the existing suite with its recorded setup.
-Keep cases and grading unchanged. Report results and anything still unverified.
-```
-
-To [repeat or resume a comparison](skills/harbor-agent-testing/references/repeat-comparisons.md),
-use the project's verified command. The optional comparison runner supports
-compatible projects with separate verifiers. It can rebuild a private report
-from saved results without launching new jobs. Keep the report and archive
-private because they can contain full replies and project files.
-
-For a new evaluation, start with a concrete question.
-
-```text
-Use Harbor to design a focused evaluation for this project's agent behavior.
-```
-
-Or review existing evidence:
-
-```text
-Use Harbor to review these evaluation cases, verifiers and recorded results.
-Explain what they establish and what remains uncertain.
-```
-
-Expect a clear claim, representative cases, a calibration plan, execution
-bounds and a stopping condition. The skill checks the installed Harbor contract
-before relying on version-sensitive commands or defaults. It distinguishes
-valid acceptance and rejection from infrastructure errors and incomplete runs.
 
 For an official workflow, select its prefixed name, for example:
 

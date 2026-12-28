@@ -1,6 +1,6 @@
 """Check retained single-case receipts. Missing evidence is never a participant zero."""
 from plan import config, step_names
-from records import child, decode, digest, read, require, snapshot
+from records import check_trace, child, decode, digest, read, require, snapshot
 
 
 def conversation(folder, *, reviewer=False):
@@ -35,7 +35,7 @@ def conversation(folder, *, reviewer=False):
     return sessions[0], replies
 
 
-def transfer(folder, step, end, declared):
+def transfer(folder, step, end, declared, *, version):
     manifest = read(folder / 'artifacts/manifest.json')
     require(step['collection_ok'] is True and manifest and step['artifact_manifest'] == manifest
             and all(row['status'] == 'ok' for row in manifest), 'Incomplete artifact collection')
@@ -57,6 +57,11 @@ def transfer(folder, step, end, declared):
         actual = snapshot(path) if path.is_dir() else {'': digest(path)}
         hashes = {k: v['sha256'] for k, v in entries.items() if v['kind'] == 'file'}
         require(actual == hashes, 'Transferred artifact missing or changed')
+        if version == '0.31.0':
+            for key in hashes:
+                size = entries[key].get('size')
+                require(type(size) is int and size == (path / key).stat().st_size,
+                        'Missing or inconsistent transfer size')
         for key in entries:
             if entries[key]['kind'] == 'directory':
                 require((child(path, key) if key else path).is_dir(), 'Missing transferred directory')
@@ -97,6 +102,9 @@ def identity(inputs, trial, task, job, runtime):
     require(inputs['model'] == job.get('model') and inputs['effort'] == job.get('effort')
             and inputs['auth_route'] == ('none' if control else 'existing native Codex ChatGPT file'),
             'Model, effort or sign-in mismatch')
+    if runtime.harbor == '0.31.0':
+        require(inputs['trace_role'] == job['role'] and inputs['atif_allow_major_conversion'] is False
+                and inputs['atif_versions'] == (None if control else ['1', '2']), 'Unexpected trace settings')
     if not control:
         kwargs = agent['kwargs']
         options = kwargs['config']
@@ -128,7 +136,7 @@ def inspect(work, job, runtime, exit_code):
             and summary['separate_verifier'] is True and not summary.get('exclusions')
             and summary.get('score_eligible', True) is True and not summary.get('source_regrade'),
             'Invalid execution, grade, transfer or custody')
-    if runtime.harbor == '0.28.0':
+    if runtime.harbor in ('0.28.0', '0.31.0'):
         require(summary['score_eligible'] is True and summary['harbor_version'] == runtime.harbor
                 and summary['scored_rewards'] == summary['rewards'], 'Missing current score evidence')
     obs = read(native / 'isolation.json')
@@ -166,16 +174,28 @@ def inspect(work, job, runtime, exit_code):
                 and all(checks.get(k, True) is True for k in
                         ('grading_valid', 'worker_boundary_ok', 'evidence_unchanged', 'judge_credentials_cleaned')),
                 'Invalid or missing verifier evidence')
+        if 'worker_boundary_ok' in checks:
+            require(checks.get('trusted_files_unchanged') is True and all(
+                    checks.get(k, True) is True for k in ('descendants_cleaned', 'unprivileged',
+                      'environment_not_inherited', 'denials', 'probe_exit')), 'Worker integrity not established')
         isolation(obs[2*i:2*i+2], name if multi else None, cfg['environment']['docker_image'], runtime.guest)
-        files = transfer(folder, step, obs[2*i+1], declared)
+        files = transfer(folder, step, obs[2*i+1], declared, version=runtime.harbor)
         session, replies = (None, []) if job['role'] == 'control' else conversation(
             folder, reviewer=job['role'] == 'reviewer')
         if session:
             sessions.append(session)
+            if runtime.harbor == '0.31.0':
+                trace = step['trace']
+                check_trace(trace, version=runtime.harbor, role=job['role'], step=name,
+                            session=session, reply=replies[-1])
+                require(all(digest(child(folder / 'agent', k)) == v for k, v in trace['files'].items()),
+                        'Changed native trace file')
         turns.append(dict(step=name, question=(directory / 'instruction.md').read_text(encoding='utf-8'),
                           reply=replies[-1] if replies else None, progress=replies[:-1], files=files,
                           folder=str(folder.relative_to(work)), usage=row.get('agent_result') or {},
                           session=session))
+        if session and runtime.harbor == '0.31.0':
+            turns[-1]['trace'] = trace
     if sessions:
         require(len(set(sessions)) == (1 if job['session'] == 'continue' else len(rows)),
                 'Fresh or continued session boundary violated')
