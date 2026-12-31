@@ -1,5 +1,7 @@
 """Check retained single-case receipts. Missing evidence is never a participant zero."""
-from plan import config, step_names
+import re
+from delivery import verify_skill
+from plan import BOOTSTRAP, config, controller_roles, step_names
 from records import check_trace, child, decode, digest, read, require, snapshot
 
 
@@ -89,7 +91,7 @@ def identity(inputs, trial, task, job, runtime):
     control = job['role'] == 'control'
     expected = 'oracle' if control else 'codex'
     env, agent = trial['config']['environment'], trial['config']['agent']
-    require(inputs['harbor'] == runtime.harbor and inputs['runner_sha256'] == digest(runtime.runner)
+    require(inputs['harbor'] == runtime.harbor and inputs['runner_sha256'] == runtime.runner_sha256
             and inputs['task_files'] == snapshot(task), 'Prepared task or runtime identity changed')
     require(env['type'] == 'docker' and env['delete'] is True and not env.get('mounts')
             and inputs['agent'] == agent['name'] == trial['agent_info']['name'] == expected
@@ -111,9 +113,66 @@ def identity(inputs, trial, task, job, runtime):
         require(agent['model_name'] == job['model'] and kwargs['reasoning_effort'] == job['effort']
                 and kwargs['version'] == runtime.guest and kwargs['web_search'] == options['web_search'] == 'disabled'
                 and all(options['features'][k] is False for k in ('multi_agent', 'apps'))
-                and not (inputs.get('supplied_skills') or {}).get('effective')
                 and not any(inputs.get(k) for k in ('load_source', 'native_mcp_config', 'developer_instructions')),
                 'Unverified native Codex settings')
+
+
+def controller_evidence(native, trial, cfg, job, runtime, obs):
+    agent, verifier = controller_roles(cfg)
+    if not agent and not any(verifier.values()):
+        return
+    receipt = read(native / 'controller.json')
+    pin, trial_name = receipt['profile'], trial['trial_name']
+    image = job['egress_image']
+    require(receipt['trial'] == trial_name and not receipt['error'] and pin['harbor'] == runtime.harbor
+            and pin['image'] == image and pin['platform'].startswith('linux/')
+            and trial['config']['environment']['import_path'] == 'egress:CheckedDocker'
+            and trial['config']['verifier']['import_path'] == 'egress:CheckedVerifier',
+            'Controller identity, runtime or trial mismatch')
+    expected = []
+    if agent:
+        expected.append(('agent', None, 'startup'))
+    for step, required in verifier.items():
+        if agent:
+            expected.extend([('agent', step, 'agent-start'), ('agent', step, 'agent-end')])
+        if required:
+            expected.extend([('verifier', None, 'startup'), ('verifier', step, 'verify')])
+    rows = receipt['observations']
+    require([(r['role'], r['step'], r['phase']) for r in rows] == expected, 'Missing or duplicate controller check')
+    prefix = re.sub('[^a-z0-9_-]', '-', trial_name.lower())
+    if not prefix[0].isalnum():
+        prefix = '0' + prefix
+    seen = set()
+    active = {}
+    guest = obs[0]['container']
+    for row in rows:
+        role = row['role']
+        project, main, side = row['project'], row['container'], row['controller']
+        require(row['verified'] is True and row['trial'] == trial_name and row['expected'] == image
+                and row['observed'] == [image] and main != side and row['network'] == 'container:' + side
+                and all(re.fullmatch('[a-f0-9]{64}', val) for val in (main, side))
+                and row['health'] == 'healthy' and row['privileged'] is False
+                and row['mounts'] == 0 and not row['ports']
+                and row['entrypoint'] == ['/opt/egress-sidecar/entrypoint.sh']
+                and {c.removeprefix('CAP_') for c in row['cap_add']} == {'NET_ADMIN', 'NET_RAW'},
+                'Controller privilege, network or image mismatch')
+        if runtime.harbor == '0.31.0':
+            require(any(c.removeprefix('CAP_') in ('NET_RAW', 'ALL') for c in row['cap_drop'] or []),
+                    'Missing restricted service capability drop')
+        if role == 'agent':
+            require(project == prefix + '__env' and main.startswith(guest) and row['role_image'] == cfg['environment']['docker_image'],
+                    'Unexpected agent controller binding')
+        elif row['step'] is not None:
+            step = next((s for s in cfg.get('steps', []) if s['name'] == row['step']), {})
+            env = step.get('verifier', {}).get('environment', cfg['verifier'].get('environment', {}))
+            require(project.startswith(prefix + '__verifier__') and not main.startswith(guest)
+                    and row['role_image'] == env['docker_image'],
+                    'Unexpected verifier controller binding')
+        if row['phase'] == 'startup':
+            require(not seen.intersection((main, side)), 'Controller reused across isolated environments')
+            seen.update((main, side))
+            active[role] = (project, main, side, row['role_image'])
+        require(active[role] == (project, main, side, row['role_image']), 'Controller changed after startup')
 
 
 def inspect(work, job, runtime, exit_code):
@@ -126,7 +185,8 @@ def inspect(work, job, runtime, exit_code):
     trials = list((native / 'jobs').glob('*/*/result.json'))
     require(len(trials) == 1, 'Expected one native trial')
     trial = read(trials[0])
-    identity(read(native / 'inputs.json'), trial, task, job, runtime)
+    inputs = read(native / 'inputs.json')
+    identity(inputs, trial, task, job, runtime)
     summary = read(native / 'summary.json')
     cleanup = read(native / 'cleanup.json')
     require(summary['cleanup_passed'] is True and cleanup['host_canary_unchanged'] is True
@@ -140,11 +200,16 @@ def inspect(work, job, runtime, exit_code):
         require(summary['score_eligible'] is True and summary['harbor_version'] == runtime.harbor
                 and summary['scored_rewards'] == summary['rewards'], 'Missing current score evidence')
     obs = read(native / 'isolation.json')
+    pin = read(work.parent / 'plan.json')['tasks'][job['id']]['skill'] if 'skill' in job else None
+    verify_skill(job, pin, inputs.get('supplied_skills') or {}, obs, summary)
     multi = bool(cfg.get('steps'))
     rows = trial['step_results'] if multi else [trial]
     require(len(rows) == len(names) == len(summary['steps']) == summary['attempted_steps']
             == summary['planned_steps'] and len(obs) == summary['isolation_checkpoints'] == 2*len(names),
             'Incomplete execution or missing step evidence')
+    if runtime.bootstrap == BOOTSTRAP:
+        require(trial['trial_name'] == trials[0].parent.name, 'Unexpected trial directory')
+        controller_evidence(native, trial, cfg, job, runtime, obs)
     require(obs[0]['container'] and len({o['container'] for o in obs}) == 1, 'Unexpected workspace change')
     turns, sessions = [], []
     for i, (name, row, step) in enumerate(zip(names, rows, summary['steps'])):

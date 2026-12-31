@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plugin": "harbor",
-  "version": "0.8.0",
-  "digest": "0aca8dab15ab4e04c076863ae4f5755ed5734938008509b4f33c86e7a1dc900b",
+  "version": "0.9.0",
+  "digest": "6fc3b83886fd56d362678bd5ff120de4ae618b1793dad14818ca0c7197cf8b48",
   "action": "release"
 }

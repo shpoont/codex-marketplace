@@ -15,6 +15,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import tempfile
 import urllib.request
 import zipfile
 
@@ -26,9 +27,15 @@ REPAIR = 'Use setup in a fresh cache or restore the reviewed inputs.'
 # version or a source in runtime.json alone cannot silently select new code.
 LEGACY_BOOTSTRAP = 'c74a90e1ccb378e761e86cac7aec6ca5e80ee0d517b8de3b698c47fd36842d8c'
 PROFILES = {
-    '0.31.0': '6ee4c35d2efc7c47a510f3fc6526fc098f3380a953495efbf66844daa6afbe86',
+    '0.31.0': 'a71618332551d5dd858a2de4bb519c836d484274c5a19a153e85e9f1ef911b59',
     '0.25.0': '7856aac91bbd617cdb6fc2580f41003d736dd722cfc762b5df39377f17bbee01',
     '0.28.0': 'a220f6179df3d69b643da78119b3fd2ff528da5cb91240bcdc07b89e685d6222',
+}
+
+
+CURRENT = {
+    'current-0.25.0': '52588ead8d6fb0492c63e7543947f9d5d2a95345bc6fcfb34179eaacbb6c887c',
+    'current-0.28.0': '328f50020b8ce23eff6ce4de3f80a8989ebfe1b40259ac519156497f1fdacc34',
 }
 
 
@@ -50,15 +57,15 @@ def requirements(data):
             re.findall(r'(?m)^([a-zA-Z0-9._-]+)==(\S+)', data.decode())}
 
 
-def read_profile(root):
-    path = root / 'runtime.json'
+def read_profile(root, name='runtime.json'):
+    path = root / name
     if path.is_symlink() or not path.is_file():
         raise ValueError('Restore the project runtime.json from version control.')
     raw = path.read_bytes()
-    if sha(raw) not in PROFILES.values():
+    if sha(raw) not in (*PROFILES.values(), *CURRENT.values()):
         raise ValueError('Unrecognized runtime.json. Restore the reviewed project profile and bootstrap.')
     profile = json.loads(raw)
-    if EXPORTED and profile['harbor'] != '0.31.0':
+    if EXPORTED and sha(raw) != CURRENT.get('current-' + profile['harbor'], PROFILES['0.31.0']):
         raise ValueError('Restore the original reviewed bootstrap for this profile.')
     pins = requirements(verified(root / 'requirements.lock', profile['requirements_sha256']))
     if pins.get('harbor') != profile['harbor']:
@@ -98,22 +105,27 @@ def unpack(archive, profile, dest=None):
             path.chmod(0o755 if path.is_dir() else 0o644)
 
 
-def export_profile(version, output):
+def export_profile(version, output, *, historical=False):
     """Create new, independently recoverable project inputs without running any recipe."""
     assets = ROOT.parent / 'assets'
     source = assets / 'profiles' / version
     if not source.is_dir() or ROOT.name != 'scripts':
         raise ValueError('Export from the installed skill. Use the existing project copy for setup or check.')
     outside_plugin(output)
-    profile = read_profile(source)
+    if historical and version == '0.31.0':
+        raise ValueError('For an older 0.31.0 export, restore its original recorded files.')
+    current = not historical
+    updated = current and version != '0.31.0'
+    name = 'current.json' if updated else 'runtime.json'
+    binding = CURRENT['current-' + version] if updated else PROFILES[version]
+    profile = read_profile(source, name)
     if profile['harbor'] != version:
         raise ValueError('Profile directory and Harbor version disagree.')
     # Legacy comparisons freeze the bootstrap's bytes as part of their identity.
-    current = version == '0.31.0'
     helper = (Path(__file__).read_bytes() if current else
               verified(assets / 'profiles/legacy-bootstrap.py', LEGACY_BOOTSTRAP))
     files = {'project_runtime.py': helper,
-             'runtime.json': verified(source / 'runtime.json', PROFILES[version]),
+             'runtime.json': verified(source / name, binding),
              'requirements.lock': verified(source / 'requirements.lock', profile['requirements_sha256']),
              'LICENSE': (ROOT.parents[2] / 'LICENSE').read_bytes(),
              '.gitignore': b'/.harbor-runtime/\n'}
@@ -245,6 +257,29 @@ def guard_output(output, cache):
         raise ValueError('Use a new output directory outside the runtime cache.')
 
 
+def assess(args):
+    """Inspect with a verified current recipe, including before export or setup."""
+    if EXPORTED:
+        source = ROOT
+        profile = read_profile(source)
+        if args.harbor and args.harbor != profile['harbor']:
+            raise ValueError('The selected Harbor version differs from this project profile.')
+    else:
+        if not args.harbor:
+            raise ValueError('Specify --harbor with the recorded or proposed version.')
+        source = ROOT.parent / 'assets/profiles' / args.harbor
+        profile = read_profile(source, 'runtime.json' if args.harbor == '0.31.0' else 'current.json')
+    with tempfile.TemporaryDirectory(prefix='harbor-assess-') as name:
+        recipes = Path(name) / 'recipes'
+        unpack(source / 'validated-recipes.zip', profile, recipes)
+        cmd = [sys.executable, '-IB', recipes / 'tooling/agent_base.py',
+               '--assess', args.task.absolute(),
+               '--harbor', profile['harbor']]
+        if args.baseline:
+            cmd.extend(('--baseline', args.baseline.absolute()))
+        return subprocess.run(cmd).returncode
+
+
 def prepare_legacy_smoke(recipes, output):
     """Keep the 0.5.0 task and receipt format without claiming its shared Docker tags."""
     source = recipes / 'examples/docker-codex-i01'
@@ -281,18 +316,35 @@ def main():
     actions = parser.add_subparsers(dest='action', required=True)
     export = actions.add_parser('export')
     export.add_argument('--harbor', choices=PROFILES, required=True)
+    export.add_argument('--historical', action='store_true',
+                        help='Restore the original 0.25/0.28 recipes without current controller checks')
     export.add_argument('--output', type=Path, required=True)
     actions.add_parser('setup').add_argument('--archive', type=Path)
-    actions.add_parser('check')
-    actions.add_parser('prepare').add_argument('--output', type=Path, required=True)
+    check = actions.add_parser('check', allow_abbrev=False)
+    check.add_argument('--registry', action='store_true',
+                       help='Also verify read access to the exact private GHCR manifest without pulling')
+    inspection = actions.add_parser('assess', allow_abbrev=False,
+                                    help='Check a native case offline without setup, builds or migration')
+    inspection.add_argument('--task', type=Path, required=True)
+    inspection.add_argument('--harbor', choices=PROFILES, help='Required when using the installed skill directly')
+    inspection.add_argument('--baseline', type=Path, help='Compare with the preserved original native case')
+    preparation = actions.add_parser('prepare', allow_abbrev=False)
+    preparation.add_argument('--output', type=Path, required=True)
+    preparation.add_argument('--task', type=Path, help='Prepare this unpinned native case instead of the I01 smoke test')
+    choice = preparation.add_mutually_exclusive_group()
+    choice.add_argument('--shared-base', action='store_true', help='Use the pinned private GHCR base (default)')
+    choice.add_argument('--base-archive', type=Path, help='Use the exact reviewed local OCI archive')
+    choice.add_argument('--local-build', action='store_true', help='Explicitly build the original Dockerfiles')
     actions.add_parser('run', add_help=False)
     args, rest = parser.parse_known_args()
     if args.action != 'run' and rest:
         parser.error('unexpected arguments: ' + ' '.join(rest))
     if args.action == 'export':
-        export_profile(args.harbor, args.output)
+        export_profile(args.harbor, args.output, historical=args.historical)
         print(args.output.resolve())
         return 0
+    if args.action == 'assess':
+        return assess(args)
     if not (ROOT / 'runtime.json').is_file():
         raise ValueError('Use the project copy with its runtime.json or export a new profile first.')
     cache = args.cache.absolute()
@@ -302,12 +354,24 @@ def main():
         python, recipes = checked(ROOT, cache)
     if args.action == 'prepare':
         guard_output(args.output, cache)
-        if read_profile(ROOT)['harbor'] == '0.25.0':
+        if (args.task or args.shared_base or args.base_archive) and not (recipes / 'tooling/agent_base.py').is_file():
+            raise ValueError('This historical profile does not support a shared base. Preserve its local images.')
+        if 'archive_url' in read_profile(ROOT):
             prepare_legacy_smoke(recipes, args.output)
             return 0
-        cmd = [recipes / 'examples/docker-codex-i01/prepare.py', '--output', args.output]
+        cmd = ([recipes / 'tooling/agent_case.py', '--task', args.task] if args.task
+               else [recipes / 'examples/docker-codex-i01/prepare.py'])
+        cmd.extend(('--output', args.output))
+        if args.local_build:
+            cmd.append('--local-build')
+        elif args.shared_base:
+            cmd.append('--shared-base')
+        if args.base_archive:
+            cmd.extend(('--base-archive', args.base_archive))
     elif args.action == 'run':
         cmd = [recipes / 'tooling/run_docker_case.py', *runner_args(rest, read_profile(ROOT), cache)]
+    elif args.action == 'check' and args.registry:
+        cmd = [recipes / 'tooling/agent_base.py', '--check-registry']
     else:
         print(json.dumps({**read_profile(ROOT), 'interpreter': str(python), 'recipes': str(recipes)}))
         return 0

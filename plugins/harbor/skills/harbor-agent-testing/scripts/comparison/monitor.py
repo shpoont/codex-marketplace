@@ -12,12 +12,13 @@ from records import read, require, write
 
 
 @contextmanager
-def owner(output):
+def owner(output, *, read_only=False):
     """A running child inherits this lock even when the calling terminal goes away."""
     fd = os.open(output, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
         try:
-            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            mode = fcntl.LOCK_SH if read_only else fcntl.LOCK_EX
+            fcntl.flock(fd, mode | fcntl.LOCK_NB)
         except BlockingIOError:
             raise ValueError('Comparison still active. Follow events.json without dispatching again') from None
         yield fd

@@ -7,11 +7,13 @@ import sys
 import tomllib
 
 from bundle import baselines
+from delivery import selection
 from records import child, decode, digest, encode, identifier, read, require, snapshot
 
 # Check the helper before executing it, then bind its supported profile.
 LEGACY_BOOTSTRAP = 'c74a90e1ccb378e761e86cac7aec6ca5e80ee0d517b8de3b698c47fd36842d8c'
-BOOTSTRAP = '0ab2706a87a1e7bf984d82df0b7e07f3779e8ba71b0de0e1821c246f86b9d157'
+PREVIOUS_031 = '0ab2706a87a1e7bf984d82df0b7e07f3779e8ba71b0de0e1821c246f86b9d157'
+BOOTSTRAP = '46a6d5ba5a79dfc45c02330d705352da6091040bba8210828618f8b59e8ea382'
 PAIR = '{{PAIR}}'
 
 
@@ -24,21 +26,45 @@ class Runtime:
     runner: Path
     bootstrap: str = LEGACY_BOOTSTRAP
 
+    @property
+    def runner_sha256(self):
+        return digest(self.runner)
+
     def identity(self):
         return dict(harbor=self.harbor, guest=self.guest, archive=self.archive,
-                    runner=digest(self.runner), bootstrap=self.bootstrap)
+                    runner=self.runner_sha256, bootstrap=self.bootstrap)
 
 
 def resolve(profile, cache):
     helper = profile / 'project_runtime.py'
     bootstrap = digest(helper)
-    supported = {LEGACY_BOOTSTRAP: ('0.25.0', '0.28.0'), BOOTSTRAP: ('0.31.0',)}
+    supported = {LEGACY_BOOTSTRAP: ('0.25.0', '0.28.0'), PREVIOUS_031: ('0.31.0',),
+                 BOOTSTRAP: ('0.25.0', '0.28.0', '0.31.0')}
     require(bootstrap in supported, 'Restore the reviewed project_runtime.py before launch')
     data = decode(subprocess.check_output([sys.executable, '-IB', helper, '--cache', cache, 'check'],
                                           timeout=120))
     require(data['harbor'] in supported[bootstrap], 'Unqualified project runtime')
     return Runtime(data['harbor'], data['guest_codex'], data['archive_sha256'],
                    Path(data['interpreter']), Path(data['recipes']) / 'tooling/run_docker_case.py', bootstrap)
+
+
+def check_bases(runtime, root, jobs):
+    """Use the verified runner's exact recipe before checking comparison pins."""
+    seen = set()
+    for job in jobs:
+        path = child(root, job['task'])
+        if path in seen or 'harbor_codex' not in config(path).get('metadata', {}):
+            continue
+        seen.add(path)
+        require(runtime.bootstrap == BOOTSTRAP, 'This historical profile does not support the shared base')
+        result = subprocess.run([runtime.python, '-IB', runtime.runner.with_name('agent_base.py'),
+                                 '--recover', path], capture_output=True, timeout=1800)
+        require(result.returncode == 0,
+                'Agent base infrastructure error. ' + result.stderr.decode(errors='replace').strip()[-500:])
+        receipt = decode(result.stdout)
+        require(receipt['digest'] == config(path)['metadata']['harbor_codex']['digest']
+                and receipt['action'] in ('loaded', 'pulled', 'reused'), 'Invalid base recovery receipt')
+        yield receipt
 
 
 def check_images(images):
@@ -55,7 +81,48 @@ def step_names(cfg):
     return [s['name'] for s in cfg.get('steps', [])] or ['task']
 
 
-def task_spec(task, job):
+def controller_roles(cfg):
+    """Independent check of required phases in supported separate-verifier cases."""
+    steps = cfg.get('steps') or [{}]
+    agent = False
+    verification = {}
+    for step, name in zip(steps, step_names(cfg), strict=True):
+        agent |= cfg['environment'].get('network_mode', 'public') != 'public'
+        agent |= step.get('agent', {}).get('network_mode', cfg.get('agent', {}).get('network_mode', 'public')) != 'public'
+        v = cfg['verifier']
+        entry = step.get('verifier', {})
+        env = entry.get('environment', v.get('environment', {}))
+        verification[name] = (env.get('network_mode', 'public') != 'public' or
+                              entry.get('network_mode', v.get('network_mode', 'public')) != 'public')
+    return agent, verification
+
+
+def recover_controller(runtime, image):
+    script = runtime.runner.parents[1] / 'examples/docker-codex-i09-network/pin_controller.py'
+    result = subprocess.run([runtime.python, '-IB', script, '--restore', image],
+                            capture_output=True, timeout=1000)
+    require(result.returncode == 0,
+            'Controller infrastructure error. ' + result.stderr.decode(errors='replace').strip()[-500:])
+    receipt = decode(result.stdout)
+    require(receipt['image'] == image and receipt['action'] in ('backed-up', 'reused', 'relinked', 'restored'),
+            'Missing or invalid controller recovery receipt')
+    return receipt
+
+
+def check_controllers(runtime, root, jobs):
+    pins = set()
+    for job in jobs:
+        agent, verifier = controller_roles(config(child(root, job['task'])))
+        if agent or any(verifier.values()):
+            require(runtime.bootstrap == BOOTSTRAP,
+                    'Restricted dispatch needs a newly checked profile. Preserve the historical inputs.')
+            require('egress_image' in job, 'Supply the frozen controller ID for every restricted job')
+            pins.add(job['egress_image'])
+    require(len(pins) <= 1, 'Conflicting controller pins in the frozen comparison')
+    return recover_controller(runtime, pins.pop()) if pins else None
+
+
+def task_spec(task, job, *, current=False):
     files = snapshot(task)
     cfg = config(task)
     steps = cfg.get('steps') or []
@@ -80,6 +147,9 @@ def task_spec(task, job):
         require(not step.get('agent', {}).get('load_trajectory'), 'Unexpected loaded history')
         base = task / 'steps' / step['name'] if steps else task
         require(cfg.get('artifacts') or step.get('artifacts'), 'Declare the artifacts to verify')
+        if current and steps and not entry.get('environment', {}).get('docker_image'):
+            require(not any((base / 'tests' / path).is_file() for path in ('Dockerfile', 'docker-compose.yaml')),
+                    'A step build shadows the frozen verifier. Pin its step image explicitly.')
         prompt = (base / 'instruction.md').read_text(encoding='utf-8')
         require(bool(prompt.strip()) and prompt.count(PAIR) == int(job['role'] == 'reviewer'),
                 'Reviewers need one anonymous pair marker. Other prompts must not include it')
@@ -89,6 +159,9 @@ def task_spec(task, job):
         images.append(job['egress_image'])
     restricted = any(x.get('network_mode', 'public') != 'public' for x in
                      [cfg['environment'], cfg.get('agent', {}), *[s.get('agent', {}) for s in steps]])
+    if current:
+        agent, verifier = controller_roles(cfg)
+        restricted = agent or any(verifier.values())
     require(not restricted or 'egress_image' in job, 'Missing egress controller for restricted case')
     require(all(re.fullmatch(r'sha256:[a-f0-9]{64}', i) for i in images),
             'Use prepared immutable Docker image IDs')
@@ -115,7 +188,7 @@ def validate_jobs(jobs):
             require(isinstance(hosts, list) and all(re.fullmatch('[a-z0-9.-]+', h) for h in hosts),
                     'Invalid explicit agent hosts')
         if role == 'participant':
-            fields.update(('arm', 'reuse'))
+            fields.update(('arm', 'reuse', 'skill'))
             if 'reuse' in job:
                 reuse = job['reuse']
                 require(job['arm'] == 'baseline' and set(reuse) == {'archive', 'sha256'}
@@ -149,6 +222,11 @@ def validate_jobs(jobs):
 
 
 def decision_policy(policy, jobs):
+    if policy == {'rule': 'all-pass'}:
+        require(any(j['role'] == 'participant' for j in jobs)
+                and all(j['role'] != 'reviewer' for j in jobs),
+                'Use all-pass for ordinary participants. Keep paired rules explicit.')
+        return
     require(set(policy) == {'min_wins', 'critical_veto'} and type(policy['critical_veto']) is bool,
             'Specify paired thresholds and critical error policy explicitly')
     reviews = [j for j in jobs if j['role'] == 'reviewer']
@@ -163,20 +241,42 @@ def decision_policy(policy, jobs):
                 'Threshold outside planned paired rounds')
 
 
-def prepare(root, document, runtime):
-    require(isinstance(document, dict) and set(document) - {'decision'} == {'schema', 'harbor', 'protocol', 'jobs'}
+def validate_spec(document):
+    required = {'schema', 'harbor', 'protocol', 'jobs'}
+    optional = {'decision', 'calibration', 'calibration_id'}
+    require(isinstance(document, dict) and set(document) - optional == required
             and type(document['schema']) is int and document['schema'] == 1,
             'Invalid comparison plan')
+    if 'calibration_id' in document:
+        require(re.fullmatch('[a-f0-9]{32}', document['calibration_id'])
+                and ('calibration' in document or all(j['role'] == 'control' for j in document['jobs'])),
+                'Missing generated calibration requirements')
+    if 'calibration' in document:
+        require('calibration_id' in document, 'Missing generated calibration ID')
+
+
+def prepare(root, document, runtime):
+    validate_spec(document)
     require(document['harbor'] == runtime.harbor, 'Project runtime differs from the protocol')
     jobs = document['jobs']
     validate_jobs(jobs)
     if 'decision' in document:
         decision_policy(document['decision'], jobs)
+    if 'calibration' in document:
+        contract = document['calibration']
+        require(isinstance(contract, dict) and len(contract) == len(jobs)
+                and contract.keys() == {j['case'] for j in jobs}
+                and all(j['role'] == 'participant' for j in jobs)
+                and all(set(pair) == {'expected', 'wrong'} and pair['expected'] != pair['wrong']
+                        and all(re.fullmatch('[a-f0-9]{64}', v) for v in pair.values())
+                        for pair in contract.values()), 'Invalid generated control selection')
     protocol = child(root, document['protocol'])
     require(protocol.is_file() and protocol.stat().st_size, 'Missing or empty protocol')
     tasks = {}
     for job in jobs:
-        tasks[job['id']] = task_spec(child(root, job['task']), job)
+        tasks[job['id']] = task_spec(child(root, job['task']), job, current=runtime.bootstrap == BOOTSTRAP)
+        if 'skill' in job:
+            tasks[job['id']]['skill'] = selection(root, job)
         if 'pair' in job:
             a, b = job['pair']
             require(tasks[a]['steps'] == tasks[b]['steps'], 'Incomparable step order')
@@ -189,6 +289,10 @@ def load_plan(lock, runtime, output):
     root = lock.parent
     plan = read(lock)
     fresh = prepare(root, plan['spec'], runtime)
+    # The receipt binds an external run. Its bytes are rechecked before
+    # dispatch and at decision time, even when execution has already ended.
+    if 'calibration_sha256' in plan:
+        fresh['calibration_sha256'] = plan['calibration_sha256']
     require(encode(fresh) == encode(plan), 'Frozen comparison inputs changed. Restore the original reviewed files')
     for job in plan['spec']['jobs']:
         require(not output.is_relative_to(child(root, job['task'])), 'Keep the output outside each task')

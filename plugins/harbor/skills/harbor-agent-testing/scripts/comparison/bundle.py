@@ -15,7 +15,7 @@ def sha(data):
 
 def capture(run, measurement):
     """Select only reporting inputs after checking every underlying sealed record."""
-    with owner(run):
+    with owner(run, read_only=True):
         plan = read(run / 'plan.json')
         ledger, records = reconcile(run, plan)
         require(ledger['result'], 'Resume the interrupted run to finish collection first')

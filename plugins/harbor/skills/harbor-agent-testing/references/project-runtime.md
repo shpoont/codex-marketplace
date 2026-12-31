@@ -71,7 +71,8 @@ reviewed profile once. Set `PROFILE` to a new project directory outside the
 plugin. Set `SKILL_DIR` to the package's `skills/harbor-agent-testing` directory.
 
 For a new project with the current plugin, go to [choose a profile](#choose-a-profile).
-For an existing project, check its recovery inputs first.
+For an existing project, check its recovery inputs first. Before proposing a
+change, [assess the existing cases](#choose-an-image) with the current skill.
 
 ### Restore the recorded setup
 
@@ -106,16 +107,40 @@ or switch the project.
 python -IB "$SKILL_DIR/scripts/project_runtime.py" export --harbor 0.31.0 --output "$PROFILE"
 ```
 
-**Existing project on Harbor 0.28.0**
+For a new checked profile on 0.25.0 or 0.28.0, substitute that version in
+the first command. All three default exports verify the actual network controller
+for each restricted role. `prepare` records the verifier pin in
+`harbor-controller.json` beside the task. For tasks prepared outside these
+helpers, use `examples/docker-codex-i09-network/pin_controller.py` from the selected recipes at setup
+and supply its `--egress-image` ID to the runner. Freeze the same ID as
+`egress_image` in each restricted comparison job, including verifier-only cases.
+Initial preparation saves one private backup per full controller ID in the
+user data directory for `harbor-agent-testing/controllers-v1`. Keep that
+directory with the frozen inputs when reclaiming Docker space. The regular
+run and comparison commands reuse, relink or restore the exact image before
+dispatch. Check `controller.json` and the comparison events for the action.
+Recovery checks the selected installation, build context, source, platform,
+archive and image. It needs a Docker image store that supports name-free OCI
+exports. It never rebuilds a frozen controller or changes a conflicting tag.
+
+If the pin cannot be verified, keep the trial unscored. Restore the original
+image and trusted backup, or qualify a new profile separately. Keep the
+original evidence. Do not repair a mismatch by editing a pin.
+
+Use `--historical` only for exact restoration. These earlier recipes lack the
+new controller checks. Keep the original inputs and results when qualifying a
+new export in a separate directory.
+
+**Restore Harbor 0.28.0 with its original recipes**
 
 ```sh
-python -IB "$SKILL_DIR/scripts/project_runtime.py" export --harbor 0.28.0 --output "$PROFILE"
+python -IB "$SKILL_DIR/scripts/project_runtime.py" export --harbor 0.28.0 --historical --output "$PROFILE"
 ```
 
 **Restore Harbor 0.25.0 with the 0.5.0 recipes**
 
 ```sh
-python -IB "$SKILL_DIR/scripts/project_runtime.py" export --harbor 0.25.0 --output "$PROFILE"
+python -IB "$SKILL_DIR/scripts/project_runtime.py" export --harbor 0.25.0 --historical --output "$PROFILE"
 ```
 
 Keep the exported helper, runtime record, lock, license and supplied ZIP together.
@@ -123,7 +148,7 @@ Preserve these inputs independently of the plugin under the [license](../../../L
 Do not redistribute original plugin material without permission.
 [Third-party materials](../../../THIRD_PARTY_NOTICES.md) retain their own terms.
 
-The 0.25.0 profile retrieves its ZIP from a fixed public commit during
+The historical 0.25.0 profile retrieves its ZIP from a fixed public commit during
 setup or accepts a matching local ZIP
 with `setup --archive FILE`. The other profiles include their ZIPs.
 
@@ -139,6 +164,56 @@ python -IB "$PROFILE/project_runtime.py" setup
 python -IB "$PROFILE/project_runtime.py" check
 ```
 
+### Choose an image
+
+**On repeats**, keep the project's prepared task, launcher, profile and image
+IDs. For setup or migration, assess each existing native case before suggesting
+a switch. Set `CASE` to its directory and `HARBOR_VERSION` to the recorded
+runtime. This offline check needs no setup and runs no project code.
+
+```sh
+python -IB "$SKILL_DIR/scripts/project_runtime.py" assess --harbor "$HARBOR_VERSION" --task "$CASE"
+```
+
+**For compatible new cases**, current 0.25.0, 0.28.0 and 0.31.0 exports default to the
+pinned private base `ghcr.io/shpoont/harbor-codex`. Only the base is shared.
+Project inputs and separate graders stay local. Use Linux ARM64 Docker with
+the containerd image store and Buildx OCI support.
+
+- `compatible` means the files match a supported layout. Use a clean, unpinned
+  case with the I01–I06 Dockerfiles, `environment/project`, the `node` agent,
+  `/app/project` transfer and a separate offline verifier per step.
+- For `pinned` or `shared`, retain the original selection. For `unsupported`
+  or `changed`, keep the working setup and resolve the reported difference.
+  Compose services and custom dependencies need their own preparation.
+
+With a checked export, set `CASE` to the compatible source and
+`WORK` to disposable storage outside Git. Choose a new output directory.
+Use the recipe's own preparation command for its named variants.
+
+```sh
+python -IB "$PROFILE/project_runtime.py" prepare --task "$CASE" --output "$WORK/prepared"
+```
+
+Preparation reuses the exact cached base or checks access by pulling its
+digest. To check access without pulling, run `python -IB "$PROFILE/project_runtime.py" check --registry`.
+If denied, explain that Docker needs GHCR package read permission on the host.
+ChatGPT sign-in is separate. Keep credentials out of cases, images and logs.
+Never switch sources on failure. Explicit alternatives are `--base-archive FILE`
+for the reviewed archive and `--local-build` for the original Dockerfiles.
+
+**For an authorized migration**, prepare the original unpinned source separately.
+Set `STAGED` and `FROZEN` to the new and original task directories containing
+`task.toml`. Keep the original launcher and results.
+
+```sh
+python -IB "$PROFILE/project_runtime.py" assess --task "$STAGED" --baseline "$FROZEN"
+```
+
+Require `settings_match` and `files_match`. Review image and preparation
+changes separately. This checks files only. Verify the launcher, grading,
+repeat and [rollback](#upgrade-or-roll-back) before adopting a change.
+
 ### Connect the project command
 
 Pass the `interpreter` and `recipes` paths from `check` to the project's launcher.
@@ -153,8 +228,8 @@ identities with the project. Preserve cases, fixtures, weights, pass rules and
 skill inputs. Supply any intentionally tested skill explicitly and verify
 its actual delivery.
 
-For a first smoke test on 0.31.0 or a restored 0.28.0 profile, set `WORK`
-to disposable storage outside Git.
+For a separate smoke test on a current export, set `WORK` to a fresh
+directory outside Git.
 In the recipe directory printed by `check`, inspect `examples/docker-codex-i01/`,
 including `solution/solve.sh`, the Dockerfiles and the verifier. The following
 control uses Docker without a model. Each output directory must be new.
@@ -164,6 +239,11 @@ python -IB "$PROFILE/project_runtime.py" prepare --output "$WORK/prepared" &&
 python -IB "$PROFILE/project_runtime.py" run --agent oracle \
   --task "$WORK/prepared/docker-codex-i01" --output "$WORK/control"
 ```
+
+Without `--task`, `prepare` selects I01. Repeat `run` with the original
+prepared directory and fresh output. For shared cases it restores missing
+images from the recorded source and stops if a rebuilt ID differs. Keep the
+private controller backup. Historical exports retain their original behavior.
 
 Check the exports, protected verifier, grade and cleanup. For an authorized
 live case, reuse the prepared task with a fresh output and the agreed settings,

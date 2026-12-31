@@ -55,15 +55,93 @@ Record unresolved disagreements and withhold affected conclusions. Keep original
 Ordinary authorized repairs need no new approval, chat or fixed request budget.
 Stop at actual limits. Ask before a material change to the agreed route or scope.
 
+## Create ordinary cases
+
+For a project that grades a final JSON object, use `cases` with the checked
+0.31.0 profile. Keep the project's rule and criteria explicit. Write one
+input file such as `cases.json`. Only the public `brief`, user `turns` and
+selected skill belong in participant inputs.
+
+```json
+{"brief":"Return the revised quantity as a JSON object with a count field.",
+ "cases":[{"id":"revision","criterion":"Use the corrected quantity.",
+ "turns":["Count five items.","Remove two."],
+ "expected":{"count":3},"wrong":{"count":5}}]}
+```
+
+Add top-level `"rule":"all-pass"` only when every final artifact must pass
+and those grades fully determine readiness. Otherwise leave it out.
+Use one turn for a single request. Add a shorter case ending at the incident
+for a required intermediate check. The separate verifier compares the final
+`answer.json` exactly, ignoring object key order. It checks isolation on
+every turn. Review the conversation separately when wording or prior turns
+matter. Keep custom graders, services and pinned cases on their native path.
+
+To evaluate a skill, add `"skill":{"path":"skills/counter","version":"1.0"}`
+at the top level, relative to the input. Supply the actual version and only
+the intended skill directory. Use the exported command from
+[first-time preparation](#first-time-preparation). With approved Sol / High
+settings and ChatGPT sign-in, generate tasks without dispatching anything.
+
+```sh
+python -IB "$PRIVATE/harbor.pyz" cases cases.json --profile "$PROFILE" --output "$PRIVATE/tasks" --model openai/gpt-6.1-sol --effort high
+python -IB "$PRIVATE/harbor.pyz" suite "$PRIVATE/tasks/controls.json" --profile "$PROFILE" --state "$PRIVATE/calibration"
+```
+
+Omit both model flags to generate controls alone. Use the final `suite`
+summary. `calibration` shows expected and actual grades. `verified_participants`
+shows each eligible new unpaired result, the turn and session counts and
+whether a supplied skill was verified. Both lists show up to eight records.
+For authorized `finding` checks, use the row's `id`, `record` and
+`final_step` or a listed step from `steps` (first eight). Keep replies private.
+
+Once both controls for each generated case match and the run is authorized,
+pass their original run directory to the participants.
+
+```sh
+python -IB "$PRIVATE/harbor.pyz" suite "$PRIVATE/tasks/participants.json" --profile "$PROFILE" --state "$PRIVATE/participants" --calibration "$PRIVATE/calibration/run" --live
+```
+
+Include the same `--calibration` on resume, `status` and `decision`. For
+`compare`, supply each version’s run with `--old-calibration` and
+`--new-calibration`. A completed run can still be unresolved. Restore the
+original evidence when missing. A summary cannot establish calibration.
+Keep prior runs intact and use fresh output for repeats or added cases.
+
 ## First-time preparation
 
 Only when needed and authorized, extend the existing launcher. Edit canonical
 sources. Keep custom masking, grading and reporting with the project. If the
 project already implements these steps, skip setup.
 
-For compatible separate-verifier tasks, copy the entire `scripts/comparison/`
-directory containing [this entrypoint](../scripts/comparison/__main__.py)
-beside the project's reviewed profile once. Use `python -IB comparison --help` for the spec and
+For a new suite, use the [project profile](project-runtime.md#choose-a-profile)
+and native separate-verifier tasks. Keep the profile, command and state in
+durable private storage outside the checkout. Set `PROFILE` to the checked profile, `PRIVATE` to that directory
+and `SKILL_DIR` to Harbor Agent Testing. Use the checked Python 3.14
+interpreter for `python` below. Record its path with the exported command
+digest so a new shell uses the same interpreter. No installed plugin is needed for repeats.
+
+```sh
+python -IB "$SKILL_DIR/scripts/comparison" install "$PRIVATE/harbor.pyz"
+python -IB "$PRIVATE/harbor.pyz" --help
+python -IB "$PRIVATE/harbor.pyz" suite spec.json --profile "$PRIVATE/profile" --state "$PRIVATE/run-01"
+```
+
+Use the help example for the spec. Give each case a native task directory
+and link it to its requirement in the rubric. Calibrate correct and plausible
+incorrect outputs. Each separate verifier must [record its isolation check](validated-recipes.md#start-or-migrate-a-project)
+in `checks.json`, including on an expected failure. Use a fresh state for an added incident or repeat. Keep
+the original state and add `--resume` for interrupted work. Only include
+`--live` when the configured model roles are authorized. The suite prepares
+compatible new tasks, preserves prepared pins and checks recorded inputs
+before resuming. For other tasks retain the verified project launcher.
+
+For a read-only check, use `status "$PRIVATE/run-01/frozen.json" --output "$PRIVATE/run-01/run"`
+with the same command. Check the original profile before launching work.
+A storage location alone cannot enforce permissions. Preserve access controls
+for the entire private directory.
+
+For existing prepared comparisons keep the commands below. Use
 `python -IB comparison report --help` for the binary review and usage formats.
 Use those formats only when they preserve the project's meaning. A workspace
 integrity score alone cannot serve as a behavioral baseline.
@@ -108,3 +186,43 @@ attention. Inspect the evidence before interpreting either.
 Rebuild a report offline with `python -IB comparison report run-01 --output review-02`.
 Keep the original records and separately retain the archive digest. A report,
 archive or zero exit alone establishes neither improvement nor adoption readiness.
+
+## Inspect a project result
+
+Run the following actions with the same exported command. RUN means the
+original state's `run` subdirectory. Share only the permitted summary.
+
+- For an ordinary participant, `"session": "auto"` chooses one fresh turn
+  or a continuous multi-step session. Specify `fresh` for a new reader.
+  Use `"skill": {"path":"subjects/release-notes","version":"1.0"}` to
+  bind a single supplied participant skill by name, version and content.
+  Preserve the selected files for every historical run.
+- Read `decision` in the final `suite` or `status` output. Execution exit
+  codes still describe the run. Only a complete, explicit project rule
+  can yield `proceed`. For an ordinary native selection this may be
+  `"decision":{"rule":"all-pass"}`. Paired thresholds apply only to their
+  reviewed cases. Participant counts include both arms. Missed wins are
+  separate from failed attempts. Failure references select records for
+  authorized inspection. The summary shows at most eight examples per list.
+- `decision RUN` lists eligible records. Supply `--grades FILE` for independent
+  project grades (also available on `status`). The private file has `plan` (the plan SHA-256), `rule`
+  (`"all-pass"` only when that is the project's rule, otherwise `null`) and
+  `judgments` keyed by participant job ID. Each entry contains `record`
+  (SHA-256 of that job's record.json), `valid` and `critical` booleans and
+  `state` (passed, failed, excluded or pending). Leave missing reviews pending.
+  Keep specialized decisions with their project grader. Explain remaining
+  work, changed criteria and the next action. Never turn a recording into a
+  correctness grade.
+- `compare OLD_RUN NEW_RUN` checks equivalent inputs for a version change.
+  Supply both `--old-grades FILE` and `--new-grades FILE` when the project
+  owns independent grades. Withhold noncomparable results.
+- Only for an authorized dispute use `finding RUN --job ID --record SHA256
+  --step NAME --field reply --limit 600`. Select `grade` for the attempt
+  grade. Respect withheld reviews and the [viewer rules](trial-viewer.md).
+  The project controls access to originals.
+- For a project-managed transfer, `workspace TREE --receipt FILE` records
+  types, modes and file hashes. Verify the copy with the same receipt and
+  `--verify SHA256 --read-only`, adding `--mounts FILE --destination /handoff`
+  for the isolated reader's Docker Mounts array. Extend only the scan with
+  `--scan-seconds 300` if required. The project still supplies isolation,
+  transport and independent grading. A failed transfer blocks that grade.

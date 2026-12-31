@@ -9,7 +9,23 @@ Record changes that affect Harbor users and any required update actions.
 Users should understand evaluation capabilities, prerequisites and safe use
 from the installed package.
 
-## 0.8.0
+## 0.9.0 — 2026-12-31
+
+- [Export one project command](skills/harbor-agent-testing/references/repeat-comparisons.md#first-time-preparation)
+  to prepare supported cases, resume interrupted runs and compare evaluated
+  skill versions. Keep existing launchers, profiles and project grading.
+  Updating the plugin leaves previously exported commands unchanged.
+- For [generated JSON cases](skills/harbor-agent-testing/references/repeat-comparisons.md#create-ordinary-cases),
+  verify that the grader accepts the correct answer and rejects the wrong one
+  for each case. Pass the original control run directory with `--calibration`
+  when starting, resuming or checking a participant run.
+- [Check progress and findings](skills/harbor-agent-testing/references/repeat-comparisons.md#inspect-a-project-result)
+  without opening complete evidence. Private storage still needs host access controls.
+- Compatible new Linux ARM64 cases use the pinned private Codex base.
+  [Check Docker access](skills/harbor-agent-testing/references/project-runtime.md#choose-an-image)
+  separately from ChatGPT sign-in. Preserve the controller backup for recovery.
+
+## 0.8.0 — 2026-12-28
 
 - For new projects, select the [Harbor 0.31.0 profile](skills/harbor-agent-testing/references/project-runtime.md).
   Keep working 0.25.0 and 0.28.0 setups. Upgrades are optional. Check

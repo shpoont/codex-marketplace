@@ -16,13 +16,17 @@ next necessary action and stopping condition. On resumption, reconcile the
 [working record](references/evaluation-workflow.md#working-record-and-resumption)
 and original inputs before repeating work. For setup, compatibility, upgrades
 or rollback, read [project runtime](references/project-runtime.md) next.
-For an existing suite the project command takes precedence. Route specific
-mechanics to the [relevant official skill](#operational-work). Inspect the
-existing harness before proposing changes.
+Default to the pinned private GHCR base for compatible new Docker cases.
+For setup or migration, inspect the harness and [assess existing cases](references/project-runtime.md#choose-an-image)
+before proposing a switch. On repeats, keep the project's command and image pins.
+Route specific mechanics to the [relevant official skill](#operational-work).
+
+For new tests of structured JSON answers, use the [case templates](references/repeat-comparisons.md#create-ordinary-cases) before writing scaffolding. Keep the project’s grading criteria.
 
 ## Existing suite
 
-1. Inspect the launcher and recorded runtime. Use [checksums and exact pins](references/project-runtime.md#inspect-dependencies).
+1. Start with the documented status or preflight. Use its verified summary.
+   Inspect the launcher and recorded runtime only for gaps. Use [checksums and exact pins](references/project-runtime.md#inspect-dependencies).
    Never print entire dependency files such as `requirements.txt` or lockfiles,
    even on first read. Searching for `sha256` can print every hash.
    Verify the [selected installation](references/project-runtime.md#run-existing-tests)
@@ -36,7 +40,8 @@ existing harness before proposing changes.
    for one reply.
 3. **For authorized execution, use the project's verified command by default.**
    Let the runner verify, wait, recover and report. Review its summary as above.
-   See [repeat comparisons](references/repeat-comparisons.md) for commands or setup.
+   For a new suite use the [project command](references/repeat-comparisons.md#first-time-preparation).
+   For a version change, grade or dispute use [scoped results](references/repeat-comparisons.md#inspect-a-project-result).
 
 Apply the [recovery rules](references/evaluation-workflow.md#constraints-and-recovery)
 for blockers. Correct ordinary harness problems in canonical sources and rerun

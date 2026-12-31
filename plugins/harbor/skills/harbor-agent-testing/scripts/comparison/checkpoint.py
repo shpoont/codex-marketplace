@@ -93,7 +93,7 @@ def reconcile(output, plan):
             require(snapshot(work / 'task') == request['inputs'], f'{name} staged inputs changed')
             if phase == 'prepared':
                 require(set(attempt) == {'id', 'phase', 'request'}
-                        and {p.name for p in work.iterdir()} == {'task', 'request.json'},
+                        and {p.name for p in work.iterdir()} == ({'task', 'request.json'} | ({'skill'} if 'skill' in jobs[i] and (work / 'skill').exists() else set())),
                         f'{name} has unexpected dispatch evidence')
             if phase == 'received':
                 collectable(work, attempt)

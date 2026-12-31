@@ -26,6 +26,11 @@ an evaluated container. Keep inference non-root, graders separate and images
 pinned. Copy only necessary project inputs; keep hidden expectations out of the
 agent image. Runtime setup is not evidence of behavior quality.
 
+For existing projects, [assess image compatibility](project-runtime.md#choose-an-image)
+before proposing migration. New I01–I06 preparations and compatible custom
+cases use the pinned private GHCR base by default. Keep other recipes' own
+preparation, including any extra services or dependencies.
+
 For a new project, [export and verify the profile](project-runtime.md#set-up-a-project)
 once. Use the verified recipe directory as the root for the chosen example's
 README and the selected interpreter as `HARBOR_PYTHON`. Use Python's `-B`

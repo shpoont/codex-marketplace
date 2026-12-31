@@ -1,7 +1,17 @@
 """Repeat a reviewed Harbor comparison using the project's own runtime.
 
-Copy this directory beside the project's checked profile. From your launcher
-run once to freeze inputs, then repeat run with a fresh output each time.
+For ordinary tasks export the command once. Keep the profile and run state
+in private project storage outside the checkout. Use a fresh state for a repeat.
+
+  python -IB comparison install ../harbor.pyz
+  python -IB ../harbor.pyz suite spec.json --profile ../profile --state ../run-01
+  python -IB ../harbor.pyz status ../run-01/frozen.json --output ../run-01/run
+
+For generated participants, pass --calibration CONTROL_STATE/run to suite,
+status and decision. Keep this option on --resume. For compare, supply both
+--old-calibration and --new-calibration. A completed run can still be unresolved.
+
+Add --resume to suite for the original state. Prepared comparisons also support:
 
   python -IB comparison freeze spec.json --profile profile --lock frozen.json
   python -IB comparison run frozen.json --profile profile --output run-01
@@ -51,14 +61,21 @@ import sys
 import zipfile
 
 from bundle import baselines
+from calibration import add_calibration, bind
 from checkpoint import (before_receipt, collectable, finalize, initialize, reconcile,
                         update, verified_record)
 from cleanup import engine, recover
+from delivery import stage_skill
 from evidence import excluded_usage, inspect
 from monitor import activity, event, monitor, owner
 from report import destination, generate
 from viewer import add_view, view
-from plan import PAIR, check_images, load_plan, prepare, resolve
+from status import add_status, show
+from suite import register, install, suite
+from templates import register_cases, generate as generate_cases
+from workspace import register_scan, scan
+from decision import compare_runs, decision, register_decision, finding, register_finding
+from plan import PAIR, check_bases, check_controllers, check_images, load_plan, prepare, resolve
 from records import child, digest, encode, read, require, snapshot, write
 
 
@@ -108,6 +125,8 @@ def command(runtime, job, task, work):
             args.extend(['--trace-role', job['role']])
         if job['session'] == 'continue':
             args.append('--resume-trajectory')
+        if 'skill' in job:
+            args.extend(['--skill', work / 'skill' / Path(job['skill']['path']).name])
         for host in job.get('hosts', []):
             args.extend(['--allow-agent-host', host])
     if 'egress_image' in job:
@@ -221,6 +240,8 @@ def attempt_job(plan, root, output, runtime, args, fd, ledger, records, job):
         boundary('prepared', job['id'])
     attempt = ledger['attempts'][i]
     if attempt['phase'] == 'prepared':
+        if 'skill' in job:
+            stage_skill(root, work, job, plan['tasks'][job['id']]['skill'])
         update(output, ledger, 'dispatched', engine=engine())
         event(output, 'dispatched', i, total, job, public=False)
         boundary('dispatched', job['id'])
@@ -308,6 +329,14 @@ def perform(plan, root, output, runtime, args):
                         future = [j for j in jobs[len(records):] if 'reuse' not in j]
                         require(args.live or all(j['role'] == 'control' for j in future),
                                 'Remaining model roles require explicit approval and --live')
+                        bind(plan, root, args.calibration)
+                        recovery = check_controllers(runtime, root, future)
+                        if recovery:
+                            event(output, 'controller', len(records), len(jobs), job,
+                                  recovery['action'] + ' ' + recovery['image'], public=False)
+                        for base in check_bases(runtime, root, future):
+                            event(output, 'agent_base', len(records), len(jobs), job,
+                                  base['action'] + ' ' + base['digest'], public=False)
                         check_images(sorted({im for j in future for im in plan['tasks'][j['id']]['images']}))
                         checked = True
                     attempt_job(plan, root, output, runtime, args, fd, ledger, records, job)
@@ -362,8 +391,22 @@ def main(argv=None):
     report.add_argument('--measurement', type=Path, help='Optional recorded usage and rates JSON')
     report.add_argument('--sha256', help='Expected independent SHA-256 digest of the archive')
     add_view(actions)
+    add_status(actions)
+    register(actions)
+    register_cases(actions)
+    register_scan(actions)
+    register_decision(actions)
+    register_finding(actions)
+    compare = actions.add_parser('compare', help='Compare two versions under the same plan')
+    compare.add_argument('previous', type=Path)
+    compare.add_argument('current', type=Path)
+    compare.add_argument('--old-calibration', type=Path)
+    compare.add_argument('--new-calibration', type=Path)
+    compare.add_argument('--old-grades', type=Path)
+    compare.add_argument('--new-grades', type=Path)
     for action in ('freeze', 'run', 'resume'):
         cmd = actions.add_parser(action, allow_abbrev=False)
+        add_calibration(cmd)
         cmd.add_argument('--profile', type=Path, required=True, help='Reviewed project profile')
         cmd.add_argument('--cache', type=Path, help='Explicit location of its existing cache')
         if action == 'freeze':
@@ -379,7 +422,47 @@ def main(argv=None):
             cmd.add_argument('--live', action='store_true',
                              help='Only after authorization for every configured model role')
     args = parser.parse_args(argv)
+    if args.action == "status":
+        return show(args)
     try:
+        if args.action == 'compare':
+            try:
+                result = compare_runs(args.previous, args.current, args.old_grades, args.new_grades,
+                                      args.old_calibration, args.new_calibration)
+            except ERRORS:
+                print('Comparison withheld. Check masking, input equivalence and project judgments.', file=sys.stderr)
+                return 2
+            print(json.dumps(result))
+            return 2 if 'counts' not in result else 0
+        if args.action == "finding":
+            try:
+                item = finding(args.run, args.job, args.step, args.record, args.field, args.limit)
+            except ERRORS:
+                print("Finding withheld. Verify authorization, record digest, turn and review status.", file=sys.stderr)
+                return 2
+            print(json.dumps(item))
+            return 0
+        if args.action == "decision":
+            try:
+                result = decision(args.run, args.grades, args.calibration)
+            except ERRORS:
+                print("Decision withheld. Verify grade bindings, masks and project rules.", file=sys.stderr)
+                return 2
+            print(json.dumps(result))
+            return {"proceed": 0, "hold": 1, "unresolved": 2}[result["decision"]]
+        if args.action == 'workspace':
+            try:
+                print(json.dumps(scan(args)))
+                return 0
+            except ERRORS:
+                print('Workspace unverified. Check the selection, permissions and scan deadline. Withhold the grade.', file=sys.stderr)
+                return 2
+        if args.action == "cases":
+            return generate_cases(args)
+        if args.action == "install":
+            return install(args.destination)
+        if args.action == "suite":
+            return suite(args, main)
         if args.action == 'report':
             return generate(args.source, args.output, args.measurement, args.sha256)
         profile = args.profile.resolve()
@@ -408,6 +491,7 @@ def main(argv=None):
                 and not any((p / '.codex-plugin/plugin.json').exists() for p in target.resolve().parents),
                 'Keep outputs outside the installed plugin and runtime cache')
         if args.action == 'freeze':
+            bind(plan, lock.parent, args.calibration, freezing=True)
             write(lock, plan, new=True)
             print(json.dumps({'jobs': len(plan['spec']['jobs']), 'lock_sha256': digest(lock)}))
             return 0

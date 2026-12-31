@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "python": "3.14",
+  "harbor": "0.28.0",
+  "guest_codex": "0.167.0",
+  "rewardkit": "0.2.4",
+  "requirements_sha256": "b39eb6fb2140be231f7e9a52e6b21ea63266c0632e2b1157e19b1dd3a8c061f8",
+  "archive_sha256": "2ec6d7e3b5e26c8422030c23d59e22c6bba7506908f810558f59d7cf53d1b7fc",
+  "manifest_sha256": "482a8c3d691bccf51b7f79bb5f5ac8301de5240eed5f1104a751588bb29fdfb4"
+}
